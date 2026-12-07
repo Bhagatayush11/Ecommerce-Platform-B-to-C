@@ -1,0 +1,54 @@
+# Dependencies (installed fresh inside the image)
+node_modules
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build output (built inside the image)
+dist
+build
+*.tsbuildinfo
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+
+# Version control and CI
+.git
+.gitignore
+.github
+.gitlab-ci.yml
+
+# Docker files (not needed inside the image)
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+docker/
+
+# Tests and coverage
+coverage
+.nyc_output
+tests
+jest.config.ts
+**/*.test.ts
+**/*.spec.ts
+
+# Docs and non-runtime files
+README.md
+docs
+*.md
+
+# IDE and OS
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Logs and temp
+logs
+*.log
+tmp
+temp
+.cache
+uploads
