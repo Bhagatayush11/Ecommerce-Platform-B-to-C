@@ -28,6 +28,13 @@ const permissionDescriptions: Record<string, string> = {
   "roles:manage": "Manage roles and permissions",
 };
 
+// adding from here for solving p not getting indentify issue
+type SeedPermission = {
+  id: string;
+  key: string;
+};
+
+
 async function main() {
   const permissions = Object.values(PERMISSIONS);
 
