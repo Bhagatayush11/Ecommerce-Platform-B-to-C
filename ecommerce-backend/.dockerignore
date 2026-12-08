@@ -4,6 +4,9 @@ npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Prisma generated client
+generated
+
 # Build output (built inside the image)
 dist
 build
