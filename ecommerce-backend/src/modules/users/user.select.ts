@@ -1,0 +1,63 @@
+import { Prisma } from "../../../generated/prisma";
+
+export const userSafeSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  phone: true,
+  status: true,
+  emailVerifiedAt: true,
+  phoneVerifiedAt: true,
+  avatarUrl: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.UserSelect;
+
+export const addressSafeSelect = {
+  id: true,
+  userId: true,
+  type: true,
+  fullName: true,
+  phone: true,
+  addressLine1: true,
+  addressLine2: true,
+  landmark: true,
+  city: true,
+  state: true,
+  country: true,
+  postalCode: true,
+  isDefault: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.AddressSelect;
+
+export const completeUserSelect = {
+  ...userSafeSelect,
+  addresses: true,
+  roles: {
+    select: {
+      userId: true,
+      roleId: true,
+      assignedAt: true,
+      role: {
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          permissions: {
+            select: {
+              permission: {
+                select: {
+                  id: true,
+                  key: true,
+                  description: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.UserSelect;
