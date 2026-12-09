@@ -1,0 +1,25 @@
+import express from "express";
+import { PrismaClient } from "../generated/prisma";
+import { prisma } from "./config/prisma";
+import { errorHandler } from "./common/middleware/error-handler";
+import { notFound } from "./common/middleware/not-found";
+import { createApiRouter } from "./routes";
+
+export function createApp(database: PrismaClient = prisma) {
+  const app = express();
+
+  app.disable("x-powered-by");
+  app.use(express.json({ limit: "1mb" }));
+
+  app.get("/", (_req, res) => {
+    res.status(200).send("Server running");
+  });
+  app.get("/health", (_req, res) => {
+    res.status(200).json({ status: "ok" });
+  });
+  app.use("/api", createApiRouter(database));
+  app.use(notFound);
+  app.use(errorHandler);
+
+  return app;
+}

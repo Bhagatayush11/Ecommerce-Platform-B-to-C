@@ -12,14 +12,5 @@ export function createUsersRouter(prisma: PrismaClient) {
 
   router.post("/", controller.create);
   router.post("/login", controller.login);
-  router.get("/me", controller.getProfile);
-  router.patch("/me", controller.updateProfile);
-  router.get("/me/addresses", controller.getAddresses);
-  router.post("/me/addresses", controller.createAddress);
-  router.patch("/me/addresses/:addressId", controller.updateAddress);
-  router.delete("/me/addresses/:addressId", controller.deleteAddress);
-  router.get("/:id", controller.getProfile);
-  router.patch("/:id", controller.updateProfile);
-
   return router;
 }

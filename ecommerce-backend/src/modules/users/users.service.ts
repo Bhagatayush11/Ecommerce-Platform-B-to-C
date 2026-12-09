@@ -10,6 +10,11 @@ import {
   UserResponseDTO,
 } from "./users.dto";
 import { UserRepository } from "./users.repository";
+import {
+  conflict,
+  notFoundError,
+  unauthorized,
+} from "../../common/errors/http-errors";
 
 export class UserService {
   constructor(private readonly users: UserRepository) {}
@@ -17,7 +22,7 @@ export class UserService {
   async createUser(data: CreateUserDTO): Promise<UserResponseDTO> {
     const existing = await this.users.findByEmail(data.email);
     if (existing) {
-      throw new Error("Email is already registered");
+      throw conflict("Email is already registered");
     }
 
     const passwordHash = await bcrypt.hash(data.password, 12);
@@ -44,7 +49,7 @@ export class UserService {
     });
 
     if (!user || !(await bcrypt.compare(data.password, user.passwordHash))) {
-      throw new Error("Invalid credentials");
+      throw unauthorized("Invalid email or password");
     }
 
     const {
@@ -56,18 +61,18 @@ export class UserService {
     return safeUser;
   }
 
-  async getProfile(email: string) {
-    const user = await this.users.findByEmail(email);
+  async getProfile(id: string) {
+    const user = await this.users.findById(id);
     if (!user) {
-      throw new Error("User not found");
+      throw notFoundError("User not found");
     }
     return user;
   }
 
-  async getCompleteProfile(email: string) {
-    const user = await this.users.findCompleteByEmail(email);
+  async getCompleteProfile(id: string) {
+    const user = await this.users.findCompleteById(id);
     if (!user) {
-      throw new Error("User not found");
+      throw notFoundError("User not found");
     }
 
     return {
@@ -91,7 +96,7 @@ export class UserService {
   async updateProfile(email: string, data: UpdateUserDTO) {
     const user = await this.users.findByEmail(email);
     if (!user) {
-      throw new Error("User not found");
+      throw notFoundError("User not found");
     }
 
     const updateData: Prisma.UserUpdateInput = {
@@ -115,7 +120,7 @@ export class UserService {
   ) {
     const address = await this.users.findAddressById(addressId, userId);
     if (!address) {
-      throw new Error("Address not found");
+      throw notFoundError("Address not found");
     }
     return this.users.updateAddress(addressId, userId, data);
   }
@@ -123,7 +128,7 @@ export class UserService {
   async deleteAddress(userId: string, addressId: string) {
     const result = await this.users.deleteAddress(addressId, userId);
     if (result.count === 0) {
-      throw new Error("Address not found");
+      throw notFoundError("Address not found");
     }
   }
 }
