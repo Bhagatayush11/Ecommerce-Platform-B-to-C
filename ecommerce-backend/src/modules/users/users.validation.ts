@@ -1,33 +1,62 @@
 import { z } from "zod";
- 
-export const updateProfileSchema = z.object({
-  firstName: z.string().trim().min(2).max(100).optional(),
-  lastName: z.string().trim().max(100).optional(),
-  phone: z.string().trim().min(10).max(20).optional(),
-  avatarUrl: z.string().url().nullable().optional(),
-}).strict();
- 
-export const createAddressSchema = z.object({
-  fullName: z.string().trim().min(2).max(150),
-  phone: z.string().trim().min(10).max(20),
-  addressLine1: z.string().trim().min(5).max(255),
-  addressLine2: z.string().trim().max(255).optional(),
-  city: z.string().trim().min(2).max(100),
-  state: z.string().trim().min(2).max(100),
-  country: z.string().trim().min(2).max(100),
-  postalCode: z.string().trim().min(4).max(20),
-  type: z.enum(["HOME", "WORK", "OTHER"]).default("HOME"),
-  isDefault: z.boolean().default(false),
-}).strict();
- 
-export const updateAddressSchema =
-  createAddressSchema.partial();
- 
-export type UpdateProfileInput =
-  z.infer<typeof updateProfileSchema>;
- 
-export type CreateAddressInput =
-  z.infer<typeof createAddressSchema>;
- 
-export type UpdateAddressInput =
-  z.infer<typeof updateAddressSchema>;
+import { AddressType } from "../../../generated/prisma";
+
+export const createUserSchema = z
+  .object({
+    firstName: z.string().trim().min(2).max(100),
+    lastName: z.string().trim().max(100).nullable().optional(),
+    email: z.string().trim().email().max(191),
+    phone: z.string().trim().min(10).max(20).nullable().optional(),
+    password: z.string().min(8).max(255),
+  })
+  .strict();
+
+export const updateProfileSchema = z
+  .object({
+    firstName: z.string().trim().min(2).max(100).optional(),
+    lastName: z.string().trim().max(100).nullable().optional(),
+    phone: z.string().trim().min(10).max(20).nullable().optional(),
+    avatarUrl: z.string().url().max(500).nullable().optional(),
+  })
+  .strict();
+
+export const loginUserSchema = z
+  .object({
+    email: z.string().trim().email().max(191).optional(),
+    phone: z.string().trim().min(10).max(20).optional(),
+    password: z.string().min(1).max(255),
+  })
+  .strict()
+  .refine((value) => Boolean(value.email || value.phone), {
+    message: "Either email or phone is required",
+  });
+
+export const baseAddressSchema = z
+  .object({
+    type: z.nativeEnum(AddressType),
+    fullName: z.string().trim().min(2).max(150),
+    phone: z.string().trim().min(10).max(20),
+    addressLine1: z.string().trim().min(5).max(255),
+    addressLine2: z.string().trim().max(255).nullable().optional(),
+    landmark: z.string().trim().max(255).nullable().optional(),
+    city: z.string().trim().min(2).max(100),
+    state: z.string().trim().min(2).max(100),
+    country: z.string().trim().min(2).max(100),
+    postalCode: z.string().trim().min(4).max(20),
+    isDefault: z.boolean(),
+  })
+  .strict();
+
+export const createAddressSchema = baseAddressSchema
+  .extend({
+    type: z.nativeEnum(AddressType).default(AddressType.HOME),
+    country: z.string().trim().min(2).max(100).default("India"),
+    isDefault: z.boolean().default(false),
+  })
+  .strict();
+
+export const updateAddressSchema = baseAddressSchema.partial().strict();
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type CreateAddressInput = z.infer<typeof createAddressSchema>;
+export type UpdateAddressInput = z.infer<typeof updateAddressSchema>;
