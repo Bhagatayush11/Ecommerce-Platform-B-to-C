@@ -1,11 +1,11 @@
 import { NextFunction, Request, Response } from "express";
-import { ZodError } from "zod";
-import {
-  createAddressSchema,
-  updateAddressSchema,
-  updateProfileSchema,
-} from "./users.validation";
 import { UserService } from "./users.service";
+import {
+  AddressParams,
+  CreateAddressInput,
+  UpdateAddressInput,
+  UpdateProfileInput,
+} from "./users.validation";
 import {
   badRequest,
   unauthorized,
@@ -24,22 +24,14 @@ export class UserController {
   }
 
   private getAddressId(req: AuthenticatedRequest): string {
-    const addressId = req.params.addressId;
-    if (typeof addressId !== "string") {
+    const { addressId } = req.params as AddressParams;
+    if (!addressId) {
       throw badRequest("Address ID is required");
     }
     return addressId;
   }
 
   private handleError(error: unknown, next: NextFunction) {
-    if (error instanceof ZodError) {
-      const validationError = Object.assign(new Error("Validation failed"), {
-        status: 400,
-        details: error.issues,
-      });
-      next(validationError);
-      return;
-    }
     next(error);
   }
 
@@ -61,7 +53,7 @@ export class UserController {
     next: NextFunction,
   ) => {
     try {
-      const data = updateProfileSchema.parse(req.body);
+      const data = req.body as UpdateProfileInput;
       res.json(await this.users.updateProfile(this.getUserId(req), data));
     } catch (error) {
       this.handleError(error, next);
@@ -80,13 +72,30 @@ export class UserController {
     }
   };
 
+  getAddress = async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      res.json(
+        await this.users.getAddress(
+          this.getUserId(req),
+          this.getAddressId(req),
+        ),
+      );
+    } catch (error) {
+      this.handleError(error, next);
+    }
+  };
+
   createAddress = async (
     req: AuthenticatedRequest,
     res: Response,
     next: NextFunction,
   ) => {
     try {
-      const data = createAddressSchema.parse(req.body);
+      const data = req.body as CreateAddressInput;
       res
         .status(201)
         .json(await this.users.createAddress(this.getUserId(req), data));
@@ -101,7 +110,7 @@ export class UserController {
     next: NextFunction,
   ) => {
     try {
-      const data = updateAddressSchema.parse(req.body);
+      const data = req.body as UpdateAddressInput;
       res.json(
         await this.users.updateAddress(
           this.getUserId(req),

@@ -5,7 +5,6 @@ import {
 } from "../../../generated/prisma";
 import { authEnvironment } from "../../config/env";
 import {
-  badRequest,
   conflict,
   unauthorized,
 } from "../../common/errors/http-errors";
@@ -20,17 +19,12 @@ import {
   verifyPassword,
 } from "../../common/utils/hash";
 import { UserService } from "../users/users.service";
-import {
-  UserAuthIdentifier,
-  UserResponseDTO,
-} from "../users/users.dto";
+import { UserResponseDTO } from "../users/users.dto";
+import { UserAuthIdentifier } from "../users/users.repository";
 import { AuthRepository, NewRefreshToken } from "./auth.repository";
-import {
-  AuthRequestMetadata,
-  AuthSession,
-  LoginInput,
-  RegisterInput,
-} from "./auth.types";
+import { AuthSessionDTO, toAuthSessionDTO } from "./auth.dto";
+import { AuthRequestMetadata } from "./auth.types";
+import { LoginInput, RegisterInput } from "./auth.validation";
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
@@ -43,7 +37,7 @@ export class AuthService {
   async register(
     input: RegisterInput,
     metadata: AuthRequestMetadata,
-  ): Promise<AuthSession> {
+  ): Promise<AuthSessionDTO> {
     const [existingEmail, existingPhone] = await Promise.all([
       this.users.findByEmail(input.email),
       input.phone ? this.users.findByPhone(input.phone) : null,
@@ -82,11 +76,7 @@ export class AuthService {
   async login(
     input: LoginInput,
     metadata: AuthRequestMetadata,
-  ): Promise<AuthSession> {
-    if (Boolean(input.email) === Boolean(input.phone)) {
-      throw badRequest("Provide either email or phone, not both");
-    }
-
+  ): Promise<AuthSessionDTO> {
     const identifier: UserAuthIdentifier = input.email
       ? { email: input.email }
       : { phone: input.phone ?? "" };
@@ -107,7 +97,7 @@ export class AuthService {
   async refresh(
     refreshToken: string,
     metadata: AuthRequestMetadata,
-  ): Promise<AuthSession> {
+  ): Promise<AuthSessionDTO> {
     const now = new Date();
     const currentTokenHash = hashToken(refreshToken);
     const current = await this.authRepository.findRefreshToken(currentTokenHash);
@@ -170,9 +160,9 @@ export class AuthService {
   }
 
   private async createSession(
-    user: AuthSession["user"],
+    user: UserResponseDTO,
     metadata: AuthRequestMetadata,
-  ): Promise<AuthSession> {
+  ): Promise<AuthSessionDTO> {
     const refreshToken = createRefreshToken();
     const accessToken = createAccessToken(user.id);
     await this.authRepository.createRefreshToken(
@@ -207,17 +197,16 @@ export class AuthService {
   }
 
   private sessionResponse(
-    user: AuthSession["user"],
+    user: UserResponseDTO,
     accessToken: ReturnType<typeof createAccessToken>,
     refreshToken: string,
-  ): AuthSession {
-    return {
+  ): AuthSessionDTO {
+    return toAuthSessionDTO(
       user,
-      accessToken: accessToken.token,
+      accessToken.token,
       refreshToken,
-      tokenType: "Bearer",
-      expiresIn: accessToken.expiresIn,
-    };
+      accessToken.expiresIn,
+    );
   }
 
 }

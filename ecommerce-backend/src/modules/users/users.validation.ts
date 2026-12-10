@@ -39,3 +39,11 @@ export const updateAddressSchema = baseAddressSchema.partial().strict();
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type CreateAddressInput = z.infer<typeof createAddressSchema>;
 export type UpdateAddressInput = z.infer<typeof updateAddressSchema>;
+
+export const addressParamsSchema = z
+  .object({
+    addressId: z.string().trim().min(1).max(30),
+  })
+  .strict();
+
+export type AddressParams = z.infer<typeof addressParamsSchema>;

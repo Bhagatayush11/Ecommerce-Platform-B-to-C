@@ -1,32 +1,5 @@
-import {
-  UserStatus,
-  AddressType,
-} from "../../../generated/prisma";
-import { z } from "zod";
-import {
-  updateProfileSchema,
-  createAddressSchema,
-  updateAddressSchema,
-} from "./users.validation";
-
-export type UpdateUserDTO = z.infer<typeof updateProfileSchema>;
-export type UpdateProfileDTO = z.infer<typeof updateProfileSchema>;
-export type CreateAddressDTO = z.infer<typeof createAddressSchema>;
-export type UpdateAddressDTO = z.infer<typeof updateAddressSchema>;
-
-export interface CreateUserDTO {
-  firstName: string;
-  lastName: string | null;
-  email: string;
-  phone: string | null;
-  passwordHash: string;
-  emailHash: string;
-  phoneHash: string;
-}
-
-export type UserAuthIdentifier =
-  | { email: string }
-  | { phone: string };
+export type UserStatusDTO = "ACTIVE" | "INACTIVE" | "DELETED";
+export type AddressTypeDTO = "HOME" | "WORK" | "OTHER";
 
 export interface UserResponseDTO {
   id: string;
@@ -34,7 +7,7 @@ export interface UserResponseDTO {
   lastName: string | null;
   email: string;
   phone: string | null;
-  status: UserStatus;
+  status: UserStatusDTO;
   emailVerifiedAt: Date | null;
   phoneVerifiedAt: Date | null;
   avatarUrl: string | null;
@@ -55,8 +28,7 @@ export interface UserProfileDTO {
 
 export interface AddressResponseDTO {
   id: string;
-  userId: string;
-  type: AddressType;
+  type: AddressTypeDTO;
   fullName: string;
   phone: string;
   addressLine1: string;
@@ -70,30 +42,112 @@ export interface AddressResponseDTO {
   createdAt: Date;
   updatedAt: Date;
 }
+
 export interface PermissionResponseDTO {
   id: string;
   key: string;
   description: string | null;
 }
+
 export interface RoleResponseDTO {
   id: string;
   name: string;
   description: string | null;
-  permissions?: PermissionResponseDTO[];
+  permissions: PermissionResponseDTO[];
 }
+
 export interface UserRoleResponseDTO {
   userId: string;
   roleId: string;
   assignedAt: Date;
-  role?: RoleResponseDTO;
+  role: RoleResponseDTO;
 }
+
 export interface UserWithAddressesDTO extends UserResponseDTO {
   addresses: AddressResponseDTO[];
 }
+
 export interface UserWithRolesDTO extends UserResponseDTO {
   roles: UserRoleResponseDTO[];
 }
+
 export interface CompleteUserDTO extends UserResponseDTO {
   addresses: AddressResponseDTO[];
   roles: UserRoleResponseDTO[];
+}
+
+interface CompleteUserSource extends UserResponseDTO {
+  addresses: AddressResponseDTO[];
+  roles: {
+    userId: string;
+    roleId: string;
+    assignedAt: Date;
+    role: {
+      id: string;
+      name: string;
+      description: string | null;
+      permissions: { permission: PermissionResponseDTO }[];
+    };
+  }[];
+}
+
+export function toUserResponseDTO(user: UserResponseDTO): UserResponseDTO {
+  return {
+    id: user.id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    email: user.email,
+    phone: user.phone,
+    status: user.status,
+    emailVerifiedAt: user.emailVerifiedAt,
+    phoneVerifiedAt: user.phoneVerifiedAt,
+    avatarUrl: user.avatarUrl,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+}
+
+export function toAddressResponseDTO(
+  address: AddressResponseDTO,
+): AddressResponseDTO {
+  return {
+    id: address.id,
+    type: address.type,
+    fullName: address.fullName,
+    phone: address.phone,
+    addressLine1: address.addressLine1,
+    addressLine2: address.addressLine2,
+    landmark: address.landmark,
+    city: address.city,
+    state: address.state,
+    country: address.country,
+    postalCode: address.postalCode,
+    isDefault: address.isDefault,
+    createdAt: address.createdAt,
+    updatedAt: address.updatedAt,
+  };
+}
+
+export function toCompleteUserDTO(
+  user: CompleteUserSource,
+): CompleteUserDTO {
+  return {
+    ...toUserResponseDTO(user),
+    addresses: user.addresses.map(toAddressResponseDTO),
+    roles: user.roles.map(({ userId, roleId, assignedAt, role }) => ({
+      userId,
+      roleId,
+      assignedAt,
+      role: {
+        id: role.id,
+        name: role.name,
+        description: role.description,
+        permissions: role.permissions.map(({ permission }) => ({
+          id: permission.id,
+          key: permission.key,
+          description: permission.description,
+        })),
+      },
+    })),
+  };
 }

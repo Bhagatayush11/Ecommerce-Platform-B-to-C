@@ -1,13 +1,22 @@
 import { Prisma, UserStatus } from "../../../generated/prisma";
 import { hashIdentifier } from "../../common/utils/hash";
 import {
-  CreateAddressDTO,
-  CreateUserDTO,
-  UpdateAddressDTO,
-  UserAuthIdentifier,
-  UpdateUserDTO,
+  CompleteUserDTO,
+  UserResponseDTO,
+  toAddressResponseDTO,
+  toCompleteUserDTO,
+  toUserResponseDTO,
 } from "./users.dto";
-import { UserRepository } from "./users.repository";
+import {
+  CreateUserRecord,
+  UserAuthIdentifier,
+  UserRepository,
+} from "./users.repository";
+import {
+  CreateAddressInput,
+  UpdateAddressInput,
+  UpdateProfileInput,
+} from "./users.validation";
 import {
   notFoundError,
   unauthorized,
@@ -16,8 +25,8 @@ import {
 export class UserService {
   constructor(private readonly users: UserRepository) {}
 
-  createUser(data: CreateUserDTO) {
-    return this.users.create(data);
+  async createUser(data: CreateUserRecord): Promise<UserResponseDTO> {
+    return toUserResponseDTO(await this.users.create(data));
   }
 
   async getProfile(id: string) {
@@ -25,31 +34,16 @@ export class UserService {
     if (!user) {
       throw notFoundError("User not found");
     }
-    return user;
+    return toUserResponseDTO(user);
   }
 
-  async getCompleteProfile(id: string) {
-    const user = await this.findCompleteById(id);
+  async getCompleteProfile(id: string): Promise<CompleteUserDTO> {
+    const user = await this.users.findCompleteById(id);
     if (!user) {
       throw notFoundError("User not found");
     }
 
-    return {
-      ...user,
-      roles: user.roles.map((userRole) => ({
-        userId: userRole.userId,
-        roleId: userRole.roleId,
-        assignedAt: userRole.assignedAt,
-        role: {
-          id: userRole.role.id,
-          name: userRole.role.name,
-          description: userRole.role.description,
-          permissions: userRole.role.permissions.map(
-            ({ permission }) => permission,
-          ),
-        },
-      })),
-    };
+    return toCompleteUserDTO(user);
   }
 
   async getAuthorizationContext(id: string) {
@@ -71,27 +65,26 @@ export class UserService {
     };
   }
 
-  findById(id: string) {
-    return this.users.findById(id);
+  async findById(id: string) {
+    const user = await this.users.findById(id);
+    return user ? toUserResponseDTO(user) : null;
   }
 
-  findCompleteById(id: string) {
-    return this.users.findCompleteById(id);
+  async findByEmail(email: string) {
+    const user = await this.users.findByEmail(email);
+    return user ? toUserResponseDTO(user) : null;
   }
 
-  findByEmail(email: string) {
-    return this.users.findByEmail(email);
-  }
-
-  findByPhone(phone: string) {
-    return this.users.findByPhone(phone);
+  async findByPhone(phone: string) {
+    const user = await this.users.findByPhone(phone);
+    return user ? toUserResponseDTO(user) : null;
   }
 
   findForAuth(identifier: UserAuthIdentifier) {
     return this.users.findForAuth(identifier);
   }
 
-  async updateProfile(id: string, data: UpdateUserDTO) {
+  async updateProfile(id: string, data: UpdateProfileInput) {
     const user = await this.users.findById(id);
     if (!user) {
       throw notFoundError("User not found");
@@ -103,7 +96,7 @@ export class UserService {
     if (data.phone !== undefined) {
       updateData.phoneHash = data.phone ? hashIdentifier(data.phone) : "";
     }
-    return this.users.updateProfile(user.id, updateData);
+    return toUserResponseDTO(await this.users.updateProfile(user.id, updateData));
   }
 
   async updateStatus(id: string, status: UserStatus) {
@@ -112,27 +105,44 @@ export class UserService {
       throw notFoundError("User not found");
     }
 
-    return this.users.updateStatus(id, status);
+    return toUserResponseDTO(await this.users.updateStatus(id, status));
   }
 
   async getAddresses(userId: string) {
-    return this.users.findAddressesByUserId(userId);
+    const addresses = await this.users.findAddressesByUserId(userId);
+    return addresses.map(toAddressResponseDTO);
   }
 
-  async createAddress(userId: string, data: CreateAddressDTO) {
-    return this.users.createAddress(userId, { ...data, userId });
+  async getAddress(userId: string, addressId: string) {
+    const address = await this.users.findAddressById(addressId, userId);
+    if (!address) {
+      throw notFoundError("Address not found");
+    }
+    return toAddressResponseDTO(address);
+  }
+
+  async createAddress(userId: string, data: CreateAddressInput) {
+    return toAddressResponseDTO(await this.users.createAddress(userId, data));
   }
 
   async updateAddress(
     userId: string,
     addressId: string,
-    data: UpdateAddressDTO,
+    data: UpdateAddressInput,
   ) {
     const address = await this.users.findAddressById(addressId, userId);
     if (!address) {
       throw notFoundError("Address not found");
     }
-    return this.users.updateAddress(addressId, userId, data);
+    const updatedAddress = await this.users.updateAddress(
+      addressId,
+      userId,
+      data,
+    );
+    if (!updatedAddress) {
+      throw notFoundError("Address not found");
+    }
+    return toAddressResponseDTO(updatedAddress);
   }
 
   async deleteAddress(userId: string, addressId: string) {

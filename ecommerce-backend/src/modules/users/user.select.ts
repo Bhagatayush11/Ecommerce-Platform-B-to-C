@@ -25,7 +25,6 @@ export type UserForAuth = Prisma.UserGetPayload<{
 
 export const addressSafeSelect = {
   id: true,
-  userId: true,
   type: true,
   fullName: true,
   phone: true,
@@ -43,7 +42,7 @@ export const addressSafeSelect = {
 
 export const completeUserSelect = {
   ...userSafeSelect,
-  addresses: true,
+  addresses: { select: addressSafeSelect },
   roles: {
     select: {
       userId: true,

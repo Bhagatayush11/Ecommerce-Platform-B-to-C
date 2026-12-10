@@ -4,7 +4,6 @@ import {
   UserStatus,
 } from "../../../generated/prisma";
 import { ROLES } from "../../common/constants/roles";
-import { CreateUserDTO, UserAuthIdentifier } from "./users.dto";
 import {
   addressSafeSelect,
   completeUserSelect,
@@ -12,11 +11,29 @@ import {
   userAuthorizationSelect,
   userSafeSelect,
 } from "./user.select";
+import {
+  CreateAddressInput,
+  UpdateAddressInput,
+} from "./users.validation";
+
+export interface CreateUserRecord {
+  firstName: string;
+  lastName: string | null;
+  email: string;
+  phone: string | null;
+  passwordHash: string;
+  emailHash: string;
+  phoneHash: string;
+}
+
+export type UserAuthIdentifier =
+  | { email: string }
+  | { phone: string };
 
 export class UserRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  create(data: CreateUserDTO) {
+  create(data: CreateUserRecord) {
     return this.prisma.$transaction((tx) =>
       tx.user.create({
         data: {
@@ -131,10 +148,13 @@ export class UserRepository {
 
   async createAddress(
     userId: string,
-    data: Prisma.AddressUncheckedCreateInput,
+    data: CreateAddressInput,
   ) {
     return this.prisma.$transaction(async (tx) => {
       if (data.isDefault) {
+        await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM users WHERE id = ${userId} FOR UPDATE
+        `;
         await tx.address.updateMany({
           where: { userId, isDefault: true },
           data: { isDefault: false },
@@ -142,7 +162,10 @@ export class UserRepository {
       }
 
       return tx.address.create({
-        data: { ...data, userId },
+        data: {
+          ...data,
+          user: { connect: { id: userId } },
+        },
         select: addressSafeSelect,
       });
     });
@@ -151,7 +174,7 @@ export class UserRepository {
   async updateAddress(
     id: string,
     userId: string,
-    data: Prisma.AddressUncheckedUpdateInput,
+    data: UpdateAddressInput,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.address.findFirst({
@@ -163,6 +186,9 @@ export class UserRepository {
       }
 
       if (data.isDefault === true) {
+        await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM users WHERE id = ${userId} FOR UPDATE
+        `;
         await tx.address.updateMany({
           where: { userId, isDefault: true, id: { not: id } },
           data: { isDefault: false },

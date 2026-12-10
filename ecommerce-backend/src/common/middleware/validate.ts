@@ -1,0 +1,39 @@
+import { NextFunction, Request, RequestHandler, Response } from "express";
+import { ZodType } from "zod";
+import { badRequest } from "../errors/http-errors";
+
+export function validateBody(schema: ZodType): RequestHandler {
+  return (
+    req: Request,
+    _res: Response,
+    next: NextFunction,
+  ): void => {
+    const result = schema.safeParse(req.body);
+    if (!result.success) {
+      next(badRequest("Validation failed", result.error.issues));
+      return;
+    }
+
+    req.body = result.data;
+    next();
+  };
+}
+
+export function validateParams<T extends object>(
+  schema: ZodType<T>,
+): RequestHandler {
+  return (
+    req: Request,
+    _res: Response,
+    next: NextFunction,
+  ): void => {
+    const result = schema.safeParse(req.params);
+    if (!result.success) {
+      next(badRequest("Invalid route parameters", result.error.issues));
+      return;
+    }
+
+    Object.assign(req.params, result.data);
+    next();
+  };
+}
