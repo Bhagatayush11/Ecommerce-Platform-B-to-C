@@ -1,0 +1,318 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  AddressType,
+  PrismaClient,
+  UserStatus,
+} from "../../../generated/prisma";
+import { hashIdentifier } from "../../../src/common/utils/hash";
+import { UserRepository } from "../../../src/modules/users/users.repository";
+import { UserService } from "../../../src/modules/users/users.service";
+import {
+  CreateAddressInput,
+  UpdateProfileInput,
+} from "../../../src/modules/users/users.validation";
+import {
+  createAddressFixture,
+  createAuthUserFixture,
+  createUserFixture,
+} from "../../setup/factories";
+
+const prisma = new PrismaClient({
+  datasourceUrl: "mysql://test:test@127.0.0.1:3306/ecommerce_test",
+});
+const repository = new UserRepository(prisma);
+const service = new UserService(repository);
+
+describe("UserService", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it("creates users through the repository and returns a safe DTO", async () => {
+    const user = createUserFixture();
+    const create = vi.spyOn(repository, "create").mockResolvedValue(user);
+    const data = {
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      phone: user.phone,
+      passwordHash: "hashed-password",
+      emailHash: "hashed-email",
+      phoneHash: "hashed-phone",
+    };
+
+    const result = await service.createUser(data);
+
+    expect(create).toHaveBeenCalledWith(data);
+    expect(result).toEqual(user);
+    expect(result).not.toHaveProperty("passwordHash");
+  });
+
+  it("returns a complete profile with mapped roles and addresses", async () => {
+    const user = createUserFixture();
+    const address = createAddressFixture();
+    const completeUser = {
+      ...user,
+      addresses: [address],
+      roles: [
+        {
+          userId: user.id,
+          roleId: "customer-role-id",
+          assignedAt: user.createdAt,
+          role: {
+            id: "customer-role-id",
+            name: "CUSTOMER",
+            description: "Customer role",
+            permissions: [
+              {
+                permission: {
+                  id: "permission-id",
+                  key: "orders:read",
+                  description: "Read orders",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    vi.spyOn(repository, "findCompleteById").mockResolvedValue(completeUser);
+
+    const result = await service.getCompleteProfile(user.id);
+
+    expect(result.addresses).toEqual([address]);
+    expect(result.roles[0]).toMatchObject({
+      role: {
+        name: "CUSTOMER",
+        permissions: [{ key: "orders:read" }],
+      },
+    });
+  });
+
+  it("throws not found when a profile does not exist", async () => {
+    vi.spyOn(repository, "findById").mockResolvedValue(null);
+
+    await expect(service.getProfile("missing-user")).rejects.toMatchObject({
+      statusCode: 404,
+    });
+  });
+
+  it("derives unique active authorization context", async () => {
+    vi.spyOn(repository, "findAuthorizationById").mockResolvedValue({
+      id: "user-test-id",
+      status: UserStatus.ACTIVE,
+      roles: [
+        {
+          role: {
+            name: "CUSTOMER",
+            permissions: [
+              { permission: { key: "orders:read" } },
+              { permission: { key: "orders:read" } },
+            ],
+          },
+        },
+        {
+          role: {
+            name: "SUPPORT",
+            permissions: [{ permission: { key: "users:read" } }],
+          },
+        },
+      ],
+    });
+
+    await expect(
+      service.getAuthorizationContext("user-test-id"),
+    ).resolves.toEqual({
+      id: "user-test-id",
+      roles: ["CUSTOMER", "SUPPORT"],
+      permissions: ["orders:read", "users:read"],
+    });
+  });
+
+  it("rejects authorization context for missing or inactive users", async () => {
+    const findAuthorization = vi.spyOn(
+      repository,
+      "findAuthorizationById",
+    );
+    findAuthorization.mockResolvedValue(null);
+    await expect(
+      service.getAuthorizationContext("missing-user"),
+    ).rejects.toMatchObject({ statusCode: 401 });
+
+    findAuthorization.mockResolvedValue({
+      id: "user-test-id",
+      status: UserStatus.INACTIVE,
+      roles: [],
+    });
+    await expect(
+      service.getAuthorizationContext("user-test-id"),
+    ).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  it("finds users by ID, email, and phone and passes through auth lookup", async () => {
+    const user = createUserFixture();
+    vi.spyOn(repository, "findById").mockResolvedValue(user);
+    vi.spyOn(repository, "findByEmail").mockResolvedValue(user);
+    vi.spyOn(repository, "findByPhone").mockResolvedValue(user);
+    vi.spyOn(repository, "findForAuth").mockResolvedValue(
+      createAuthUserFixture(),
+    );
+
+    await expect(service.findById(user.id)).resolves.toEqual(user);
+    await expect(service.findByEmail(user.email)).resolves.toEqual(user);
+    await expect(service.findByPhone(user.phone ?? "")).resolves.toEqual(user);
+    await expect(
+      service.findForAuth({ email: user.email }),
+    ).resolves.toHaveProperty("passwordHash", "stored-password-hash");
+  });
+
+  it("returns null when the user lookup misses", async () => {
+    vi.spyOn(repository, "findByEmail").mockResolvedValue(null);
+    vi.spyOn(repository, "findByPhone").mockResolvedValue(null);
+
+    await expect(service.findByEmail("missing@example.test")).resolves.toBeNull();
+    await expect(service.findByPhone("+15550000000")).resolves.toBeNull();
+  });
+
+  it("updates profile data and hashes a changed phone number", async () => {
+    const user = createUserFixture();
+    const changedPhone = "+15557654321";
+    const updateData: UpdateProfileInput = {
+      firstName: "Updated",
+      phone: changedPhone,
+    };
+    vi.spyOn(repository, "findById").mockResolvedValue(user);
+    const update = vi.spyOn(repository, "updateProfile").mockResolvedValue({
+      ...user,
+      ...updateData,
+    });
+
+    const result = await service.updateProfile(user.id, updateData);
+
+    expect(update).toHaveBeenCalledWith(
+      user.id,
+      expect.objectContaining({
+        firstName: "Updated",
+        phone: changedPhone,
+        phoneHash: hashIdentifier(changedPhone),
+      }),
+    );
+    expect(result.firstName).toBe("Updated");
+  });
+
+  it("updates account status only for an existing user", async () => {
+    const user = createUserFixture();
+    vi.spyOn(repository, "findById").mockResolvedValue(user);
+    const updateStatus = vi
+      .spyOn(repository, "updateStatus")
+      .mockResolvedValue({ ...user, status: UserStatus.INACTIVE });
+
+    await expect(
+      service.updateStatus(user.id, UserStatus.INACTIVE),
+    ).resolves.toMatchObject({ status: UserStatus.INACTIVE });
+    expect(updateStatus).toHaveBeenCalledWith(user.id, UserStatus.INACTIVE);
+
+    vi.spyOn(repository, "findById").mockResolvedValue(null);
+    await expect(
+      service.updateStatus("missing-user", UserStatus.INACTIVE),
+    ).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("lists and retrieves only the requested user's addresses", async () => {
+    const address = createAddressFixture();
+    const findAddresses = vi
+      .spyOn(repository, "findAddressesByUserId")
+      .mockResolvedValue([address]);
+    const findAddress = vi
+      .spyOn(repository, "findAddressById")
+      .mockResolvedValue(address);
+
+    await expect(service.getAddresses("user-test-id")).resolves.toEqual([
+      address,
+    ]);
+    await expect(
+      service.getAddress("user-test-id", address.id),
+    ).resolves.toEqual(address);
+    expect(findAddresses).toHaveBeenCalledWith("user-test-id");
+    expect(findAddress).toHaveBeenCalledWith(address.id, "user-test-id");
+  });
+
+  it("rejects address access when the address is not owned by the user", async () => {
+    vi.spyOn(repository, "findAddressById").mockResolvedValue(null);
+
+    await expect(
+      service.getAddress("other-user-id", "address-id"),
+    ).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("creates addresses for the authenticated user", async () => {
+    const address = createAddressFixture();
+    const input: CreateAddressInput = {
+      type: AddressType.HOME,
+      fullName: address.fullName,
+      phone: address.phone,
+      addressLine1: address.addressLine1,
+      addressLine2: address.addressLine2,
+      landmark: address.landmark,
+      city: address.city,
+      state: address.state,
+      country: address.country,
+      postalCode: address.postalCode,
+      isDefault: true,
+    };
+    const create = vi
+      .spyOn(repository, "createAddress")
+      .mockResolvedValue({ ...address, isDefault: true });
+
+    await expect(
+      service.createAddress("authenticated-user-id", input),
+    ).resolves.toMatchObject({ id: address.id, isDefault: true });
+    expect(create).toHaveBeenCalledWith("authenticated-user-id", input);
+  });
+
+  it("updates an owned address and rejects missing addresses", async () => {
+    const address = createAddressFixture();
+    const findAddress = vi
+      .spyOn(repository, "findAddressById")
+      .mockResolvedValue(address);
+    const update = vi
+      .spyOn(repository, "updateAddress")
+      .mockResolvedValue({ ...address, city: "Updated City" });
+
+    await expect(
+      service.updateAddress("user-test-id", address.id, {
+        city: "Updated City",
+      }),
+    ).resolves.toMatchObject({ city: "Updated City" });
+    expect(findAddress).toHaveBeenCalledWith(address.id, "user-test-id");
+    expect(update).toHaveBeenCalledWith(address.id, "user-test-id", {
+      city: "Updated City",
+    });
+
+    findAddress.mockResolvedValue(null);
+    await expect(
+      service.updateAddress("other-user-id", address.id, {
+        city: "Changed City",
+      }),
+    ).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("deletes only an owned address and reports missing records", async () => {
+    const deleteAddress = vi
+      .spyOn(repository, "deleteAddress")
+      .mockResolvedValue({ count: 1 });
+    await expect(
+      service.deleteAddress("user-test-id", "address-id"),
+    ).resolves.toBeUndefined();
+    expect(deleteAddress).toHaveBeenCalledWith("address-id", "user-test-id");
+
+    deleteAddress.mockResolvedValue({ count: 0 });
+    await expect(
+      service.deleteAddress("other-user-id", "address-id"),
+    ).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
