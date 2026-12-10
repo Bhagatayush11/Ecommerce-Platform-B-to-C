@@ -25,3 +25,6 @@ matching the configured development `DATABASE_URL`. API tests clean up only
 the users created by those tests.
 
 Never point `TEST_DATABASE_URL` at a development or production database.
+
+Swagger UI is available at `/api-docs` and the raw OpenAPI document at
+`/api-docs.json` when the backend is running.

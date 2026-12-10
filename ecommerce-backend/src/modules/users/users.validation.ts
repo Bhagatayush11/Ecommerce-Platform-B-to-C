@@ -17,7 +17,7 @@ export const baseAddressSchema = z
     phone: z.string().trim().min(10).max(20),
     addressLine1: z.string().trim().min(5).max(255),
     addressLine2: z.string().trim().max(255).nullable().optional(),
-    landmark: z.string().trim().max(255).nullable().optional(),
+    landmark: z.string().trim().max(150).nullable().optional(),
     city: z.string().trim().min(2).max(100),
     state: z.string().trim().min(2).max(100),
     country: z.string().trim().min(2).max(100),

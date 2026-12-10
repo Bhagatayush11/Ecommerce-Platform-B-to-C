@@ -3,6 +3,7 @@ import { PrismaClient } from "../generated/prisma";
 import { prisma } from "./config/prisma";
 import { errorHandler } from "./common/middleware/error-handler";
 import { notFound } from "./common/middleware/not-found";
+import { setupSwagger } from "./config/swagger";
 import { createApiRouter } from "./routes";
 
 export function createApp(database: PrismaClient = prisma) {
@@ -17,6 +18,7 @@ export function createApp(database: PrismaClient = prisma) {
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
   });
+  setupSwagger(app);
   app.use("/api", createApiRouter(database));
   app.use(notFound);
   app.use(errorHandler);
