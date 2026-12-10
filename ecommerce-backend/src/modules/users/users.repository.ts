@@ -8,26 +8,6 @@ import {
 export class UserRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async create(data: Prisma.UserCreateInput) {
-    return this.prisma.$transaction((tx) =>
-      tx.user.create({
-        data,
-        select: userSafeSelect,
-      }),
-    );
-  }
-
-  async findForAuth(identifier: { email?: string; phone?: string }) {
-    return this.prisma.user.findFirst({
-      where: {
-        OR: [
-          ...(identifier.email ? [{ email: identifier.email }] : []),
-          ...(identifier.phone ? [{ phone: identifier.phone }] : []),
-        ],
-      },
-    });
-  }
-
   async findById(id: string) {
     return this.prisma.user.findUnique({
       where: { id },

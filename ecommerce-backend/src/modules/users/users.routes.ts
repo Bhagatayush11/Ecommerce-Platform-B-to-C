@@ -1,16 +1,16 @@
 import { Router } from "express";
 import { PrismaClient } from "../../../generated/prisma";
-import { UserController } from "./users.controller";
-import { UserRepository } from "./users.repository";
-import { UserService } from "./users.service";
+import { AuthRepository } from "../auth/auth.repository";
+import { AuthController } from "../auth/auth.controller";
+import { AuthService } from "../auth/auth.service";
 
 export function createUsersRouter(prisma: PrismaClient) {
-  const repository = new UserRepository(prisma);
-  const service = new UserService(repository);
-  const controller = new UserController(service);
+  const controller = new AuthController(
+    new AuthService(new AuthRepository(prisma)),
+  );
   const router = Router();
 
-  router.post("/", controller.create);
+  router.post("/", controller.register);
   router.post("/login", controller.login);
   return router;
 }

@@ -1,65 +1,14 @@
-import bcrypt from "bcryptjs";
-import { createHash } from "node:crypto";
 import { Prisma } from "../../../generated/prisma";
 import {
   CreateAddressDTO,
-  CreateUserDTO,
-  LoginUserDTO,
   UpdateAddressDTO,
   UpdateUserDTO,
-  UserResponseDTO,
 } from "./users.dto";
 import { UserRepository } from "./users.repository";
-import {
-  conflict,
-  notFoundError,
-  unauthorized,
-} from "../../common/errors/http-errors";
+import { notFoundError } from "../../common/errors/http-errors";
 
 export class UserService {
   constructor(private readonly users: UserRepository) {}
-
-  async createUser(data: CreateUserDTO): Promise<UserResponseDTO> {
-    const existing = await this.users.findByEmail(data.email);
-    if (existing) {
-      throw conflict("Email is already registered");
-    }
-
-    const passwordHash = await bcrypt.hash(data.password, 12);
-    
-    const createData: Prisma.UserCreateInput = {
-      firstName: data.firstName,
-      lastName: data.lastName ?? null,
-      email: data.email,
-      phone: data.phone ?? null,
-      passwordHash,
-      emailHash: createHash("sha256").update(data.email).digest("hex"),
-      phoneHash: data.phone
-        ? createHash("sha256").update(data.phone).digest("hex")
-        : "",
-    };
-
-    return this.users.create(createData);
-  }
-
-  async login(data: LoginUserDTO) {
-    const user = await this.users.findForAuth({
-      email: data.email,
-      phone: data.phone,
-    });
-
-    if (!user || !(await bcrypt.compare(data.password, user.passwordHash))) {
-      throw unauthorized("Invalid email or password");
-    }
-
-    const {
-      passwordHash: _passwordHash,
-      emailHash: _emailHash,
-      phoneHash: _phoneHash,
-      ...safeUser
-    } = user;
-    return safeUser;
-  }
 
   async getProfile(id: string) {
     const user = await this.users.findById(id);

@@ -2,8 +2,6 @@ import { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import {
   createAddressSchema,
-  createUserSchema,
-  loginUserSchema,
   updateAddressSchema,
   updateProfileSchema,
 } from "./users.validation";
@@ -45,24 +43,6 @@ export class UserController {
     }
     next(error);
   }
-
-  create = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const data = createUserSchema.parse(req.body);
-      res.status(201).json(await this.users.createUser(data));
-    } catch (error) {
-      this.handleError(error, next);
-    }
-  };
-
-  login = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const data = loginUserSchema.parse(req.body);
-      res.json(await this.users.login(data));
-    } catch (error) {
-      this.handleError(error, next);
-    }
-  };
 
   getProfile = async (
     req: AuthenticatedRequest,
