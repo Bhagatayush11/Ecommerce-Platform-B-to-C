@@ -14,6 +14,15 @@ export const userSafeSelect = {
   updatedAt: true,
 } satisfies Prisma.UserSelect;
 
+export const userAuthSelect = {
+  ...userSafeSelect,
+  passwordHash: true,
+} satisfies Prisma.UserSelect;
+
+export type UserForAuth = Prisma.UserGetPayload<{
+  select: typeof userAuthSelect;
+}>;
+
 export const addressSafeSelect = {
   id: true,
   userId: true,
@@ -54,6 +63,25 @@ export const completeUserSelect = {
                   description: true,
                 },
               },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.UserSelect;
+
+export const userAuthorizationSelect = {
+  id: true,
+  status: true,
+  roles: {
+    select: {
+      role: {
+        select: {
+          name: true,
+          permissions: {
+            select: {
+              permission: { select: { key: true } },
             },
           },
         },

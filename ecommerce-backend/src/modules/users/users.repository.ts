@@ -1,12 +1,44 @@
-import { PrismaClient, Prisma } from "../../../generated/prisma";
+import {
+  Prisma,
+  PrismaClient,
+  UserStatus,
+} from "../../../generated/prisma";
+import { ROLES } from "../../common/constants/roles";
+import { CreateUserDTO, UserAuthIdentifier } from "./users.dto";
 import {
   addressSafeSelect,
   completeUserSelect,
+  userAuthSelect,
+  userAuthorizationSelect,
   userSafeSelect,
 } from "./user.select";
 
 export class UserRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  create(data: CreateUserDTO) {
+    return this.prisma.$transaction((tx) =>
+      tx.user.create({
+        data: {
+          ...data,
+          roles: {
+            create: {
+              role: {
+                connectOrCreate: {
+                  where: { name: ROLES.CUSTOMER },
+                  create: {
+                    name: ROLES.CUSTOMER,
+                    description: "Default shopping customer",
+                  },
+                },
+              },
+            },
+          },
+        },
+        select: userSafeSelect,
+      }),
+    );
+  }
 
   async findById(id: string) {
     return this.prisma.user.findUnique({
@@ -22,10 +54,36 @@ export class UserRepository {
     });
   }
 
+  async findByPhone(phone: string) {
+    return this.prisma.user.findUnique({
+      where: { phone },
+      select: userSafeSelect,
+    });
+  }
+
+  async findForAuth(identifier: UserAuthIdentifier) {
+    const where =
+      "email" in identifier
+        ? { email: identifier.email }
+        : { phone: identifier.phone };
+
+    return this.prisma.user.findFirst({
+      where,
+      select: userAuthSelect,
+    });
+  }
+
   async findCompleteById(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
       select: completeUserSelect,
+    });
+  }
+
+  findAuthorizationById(id: string) {
+    return this.prisma.user.findUnique({
+      where: { id },
+      select: userAuthorizationSelect,
     });
   }
 
@@ -41,6 +99,16 @@ export class UserRepository {
       tx.user.update({
         where: { id },
         data,
+        select: userSafeSelect,
+      }),
+    );
+  }
+
+  async updateStatus(id: string, status: UserStatus) {
+    return this.prisma.$transaction((tx) =>
+      tx.user.update({
+        where: { id },
+        data: { status },
         select: userSafeSelect,
       }),
     );

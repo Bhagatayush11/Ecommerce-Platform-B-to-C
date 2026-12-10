@@ -6,28 +6,27 @@ import {
   updateProfileSchema,
 } from "./users.validation";
 import { UserService } from "./users.service";
+import {
+  badRequest,
+  unauthorized,
+} from "../../common/errors/http-errors";
 
-type AuthenticatedRequest = Request & {
-  user?: { id: string };
-};
+type AuthenticatedRequest = Request;
 
 export class UserController {
   constructor(private readonly users: UserService) {}
 
   private getUserId(req: AuthenticatedRequest): string {
-    const paramId = req.params.id;
-    const id =
-      req.user?.id ?? (typeof paramId === "string" ? paramId : undefined);
-    if (!id) {
-      throw new Error("Authentication required");
+    if (!req.user?.id) {
+      throw unauthorized("Authentication required");
     }
-    return id;
+    return req.user.id;
   }
 
   private getAddressId(req: AuthenticatedRequest): string {
     const addressId = req.params.addressId;
     if (typeof addressId !== "string") {
-      throw new Error("Address ID is required");
+      throw badRequest("Address ID is required");
     }
     return addressId;
   }

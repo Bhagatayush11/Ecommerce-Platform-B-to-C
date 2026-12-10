@@ -6,6 +6,9 @@ export const badRequest = (message: string, details?: unknown) =>
 export const unauthorized = (message = "Authentication failed") =>
   new AppError(401, message);
 
+export const forbidden = (message = "Insufficient permissions") =>
+  new AppError(403, message);
+
 export const notFoundError = (message = "Resource not found") =>
   new AppError(404, message);
 

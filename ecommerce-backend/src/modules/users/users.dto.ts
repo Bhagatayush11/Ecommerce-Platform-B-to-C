@@ -1,23 +1,32 @@
 import {
   UserStatus,
   AddressType,
-  AuthTokenType,
 } from "../../../generated/prisma";
 import { z } from "zod";
 import {
-  createUserSchema,
   updateProfileSchema,
-  loginUserSchema,
   createAddressSchema,
   updateAddressSchema,
 } from "./users.validation";
 
-export type CreateUserDTO = z.infer<typeof createUserSchema>;
 export type UpdateUserDTO = z.infer<typeof updateProfileSchema>;
 export type UpdateProfileDTO = z.infer<typeof updateProfileSchema>;
-export type LoginUserDTO = z.infer<typeof loginUserSchema>;
 export type CreateAddressDTO = z.infer<typeof createAddressSchema>;
 export type UpdateAddressDTO = z.infer<typeof updateAddressSchema>;
+
+export interface CreateUserDTO {
+  firstName: string;
+  lastName: string | null;
+  email: string;
+  phone: string | null;
+  passwordHash: string;
+  emailHash: string;
+  phoneHash: string;
+}
+
+export type UserAuthIdentifier =
+  | { email: string }
+  | { phone: string };
 
 export interface UserResponseDTO {
   id: string;
@@ -60,14 +69,6 @@ export interface AddressResponseDTO {
   isDefault: boolean;
   createdAt: Date;
   updatedAt: Date;
-}
-export interface AuthTokenResponseDTO {
-  id: string;
-  userId: string;
-  type: AuthTokenType;
-  expiresAt: Date;
-  revokedAt: Date | null;
-  createdAt: Date;
 }
 export interface PermissionResponseDTO {
   id: string;
