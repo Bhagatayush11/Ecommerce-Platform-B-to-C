@@ -1,5 +1,8 @@
 import { NextFunction, Request, RequestHandler, Response } from "express";
-import { PermissionKey } from "../constants/permissions";
+import {
+  AUTH_ERROR_MESSAGES,
+  PermissionKey,
+} from "../constants";
 import { forbidden, unauthorized } from "../errors/http-errors";
 
 export function authorize(...requiredPermissions: PermissionKey[]): RequestHandler {
@@ -9,7 +12,7 @@ export function authorize(...requiredPermissions: PermissionKey[]): RequestHandl
     next: NextFunction,
   ): void => {
     if (!req.user) {
-      next(unauthorized());
+      next(unauthorized(AUTH_ERROR_MESSAGES.AUTHENTICATION_REQUIRED));
       return;
     }
 

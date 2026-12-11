@@ -1,5 +1,6 @@
 import { NextFunction, Request, RequestHandler, Response } from "express";
 import { ZodType } from "zod";
+import { VALIDATION_ERROR_MESSAGES } from "../constants";
 import { badRequest } from "../errors/http-errors";
 
 export function validateBody(schema: ZodType): RequestHandler {
@@ -10,7 +11,12 @@ export function validateBody(schema: ZodType): RequestHandler {
   ): void => {
     const result = schema.safeParse(req.body);
     if (!result.success) {
-      next(badRequest("Validation failed", result.error.issues));
+      next(
+        badRequest(
+          VALIDATION_ERROR_MESSAGES.VALIDATION_FAILED,
+          result.error.issues,
+        ),
+      );
       return;
     }
 
@@ -29,7 +35,12 @@ export function validateParams<T extends object>(
   ): void => {
     const result = schema.safeParse(req.params);
     if (!result.success) {
-      next(badRequest("Invalid route parameters", result.error.issues));
+      next(
+        badRequest(
+          VALIDATION_ERROR_MESSAGES.INVALID_ROUTE_PARAMETERS,
+          result.error.issues,
+        ),
+      );
       return;
     }
 

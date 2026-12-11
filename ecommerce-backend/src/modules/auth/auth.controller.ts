@@ -6,6 +6,7 @@ import {
   RegisterInput,
 } from "./auth.validation";
 import { AuthRequestMetadata } from "./auth.types";
+import { HTTP_STATUS } from "../../common/constants";
 
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
@@ -21,7 +22,7 @@ export class AuthController {
     try {
       const input = req.body as RegisterInput;
       res
-        .status(201)
+        .status(HTTP_STATUS.CREATED)
         .json(await this.auth.register(input, this.getRequestMetadata(req)));
     } catch (error) {
       next(error);
@@ -32,7 +33,7 @@ export class AuthController {
     try {
       const input = req.body as LoginInput;
       res
-        .status(200)
+        .status(HTTP_STATUS.OK)
         .json(await this.auth.login(input, this.getRequestMetadata(req)));
     } catch (error) {
       next(error);
@@ -43,7 +44,7 @@ export class AuthController {
     try {
       const { refreshToken } = req.body as RefreshTokenInput;
       res
-        .status(200)
+        .status(HTTP_STATUS.OK)
         .json(
           await this.auth.refresh(
             refreshToken,
@@ -59,7 +60,7 @@ export class AuthController {
     try {
       const { refreshToken } = req.body as RefreshTokenInput;
       await this.auth.logout(refreshToken);
-      res.status(204).send();
+      res.status(HTTP_STATUS.NO_CONTENT).send();
     } catch (error) {
       next(error);
     }

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import jwt, { JsonWebTokenError } from "jsonwebtoken";
+import { AUTH_ERROR_MESSAGES } from "../constants";
 import { unauthorized } from "../errors/http-errors";
 import { authEnvironment } from "../../config/env";
 
@@ -29,13 +30,13 @@ export function verifyAccessToken(token: string): { userId: string } {
     });
 
     if (typeof payload === "string" || typeof payload.sub !== "string") {
-      throw unauthorized("Invalid access token");
+      throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_ACCESS_TOKEN);
     }
 
     return { userId: payload.sub };
   } catch (error) {
     if (error instanceof JsonWebTokenError) {
-      throw unauthorized("Invalid or expired access token");
+      throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_ACCESS_TOKEN);
     }
     throw error;
   }

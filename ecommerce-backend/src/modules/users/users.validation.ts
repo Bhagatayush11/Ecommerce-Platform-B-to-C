@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AddressType } from "../../../generated/prisma";
+import { APP_CONSTANTS } from "../../common/constants";
 
 export const updateProfileSchema = z
   .object({
@@ -29,7 +30,7 @@ export const baseAddressSchema = z
 export const createAddressSchema = baseAddressSchema
   .extend({
     type: z.nativeEnum(AddressType).default(AddressType.HOME),
-    country: z.string().trim().min(2).max(100).default("India"),
+    country: z.string().trim().min(2).max(100).default(APP_CONSTANTS.DEFAULT_COUNTRY),
     isDefault: z.boolean().default(false),
   })
   .strict();

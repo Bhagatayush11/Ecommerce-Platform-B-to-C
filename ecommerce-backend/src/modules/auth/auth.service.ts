@@ -8,6 +8,7 @@ import {
   conflict,
   unauthorized,
 } from "../../common/errors/http-errors";
+import { AUTH_ERROR_MESSAGES } from "../../common/constants";
 import {
   createAccessToken,
   createRefreshToken,
@@ -44,7 +45,7 @@ export class AuthService {
     ]);
 
     if (existingEmail || existingPhone) {
-      throw conflict("Email or phone is already registered");
+      throw conflict(AUTH_ERROR_MESSAGES.EMAIL_OR_PHONE_ALREADY_REGISTERED);
     }
 
     const data = {
@@ -65,7 +66,7 @@ export class AuthService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       ) {
-        throw conflict("Email or phone is already registered");
+        throw conflict(AUTH_ERROR_MESSAGES.EMAIL_OR_PHONE_ALREADY_REGISTERED);
       }
       throw error;
     }
@@ -87,7 +88,7 @@ export class AuthService {
       user.status !== UserStatus.ACTIVE ||
       !(await verifyPassword(input.password, user.passwordHash))
     ) {
-      throw unauthorized("Invalid login credentials");
+      throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_CREDENTIALS);
     }
 
     const { passwordHash: _passwordHash, ...safeUser } = user;
@@ -103,28 +104,28 @@ export class AuthService {
     const current = await this.authRepository.findRefreshToken(currentTokenHash);
 
     if (!current || current.type !== AuthTokenType.REFRESH_TOKEN) {
-      throw unauthorized("Invalid or expired refresh token");
+      throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
     if (current.revokedAt) {
       await this.authRepository.revokeAllUserTokens(current.userId, now);
-      throw unauthorized("Refresh token reuse detected");
+      throw unauthorized(AUTH_ERROR_MESSAGES.REFRESH_TOKEN_REUSE_DETECTED);
     }
 
     if (current.expiresAt <= now) {
       await this.authRepository.revokeRefreshToken(currentTokenHash, now);
-      throw unauthorized("Invalid or expired refresh token");
+      throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
     if (current.user.status !== UserStatus.ACTIVE) {
       await this.authRepository.revokeAllUserTokens(current.userId, now);
-      throw unauthorized("Account is not active");
+      throw unauthorized(AUTH_ERROR_MESSAGES.ACCOUNT_INACTIVE);
     }
 
     const user = await this.users.findById(current.userId);
     if (!user || user.status !== UserStatus.ACTIVE) {
       await this.authRepository.revokeAllUserTokens(current.userId, now);
-      throw unauthorized("Account is not active");
+      throw unauthorized(AUTH_ERROR_MESSAGES.ACCOUNT_INACTIVE);
     }
 
     const replacementToken = createRefreshToken();
@@ -143,7 +144,7 @@ export class AuthService {
 
     if (!rotated) {
       await this.authRepository.revokeAllUserTokens(user.id, now);
-      throw unauthorized("Refresh token reuse detected");
+      throw unauthorized(AUTH_ERROR_MESSAGES.REFRESH_TOKEN_REUSE_DETECTED);
     }
 
     return this.sessionResponse(user, accessToken, replacementToken);
@@ -153,7 +154,7 @@ export class AuthService {
     const tokenHash = hashToken(refreshToken);
     const token = await this.authRepository.findRefreshToken(tokenHash);
     if (!token || token.type !== AuthTokenType.REFRESH_TOKEN) {
-      throw unauthorized("Invalid refresh token");
+      throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
     await this.authRepository.revokeRefreshToken(tokenHash, new Date());

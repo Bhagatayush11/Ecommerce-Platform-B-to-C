@@ -1,0 +1,114 @@
+export const AUTH_ERROR_MESSAGES = {
+  ACCOUNT_INACTIVE: "This account is currently inactive.",
+  AUTHENTICATION_REQUIRED: "Please sign in to continue.",
+  EMAIL_OR_PHONE_ALREADY_REGISTERED:
+    "An account with this email or phone number already exists.",
+  INVALID_ACCESS_TOKEN: "The access token is invalid or has expired.",
+  INVALID_BEARER_TOKEN: "A valid bearer token is required.",
+  INVALID_CREDENTIALS: "The email, phone, or password is incorrect.",
+  INVALID_REFRESH_TOKEN: "The refresh token is invalid or has expired.",
+  PROVIDE_ONE_LOGIN_IDENTIFIER: "Provide either email or phone, not both.",
+  REFRESH_TOKEN_REUSE_DETECTED:
+    "This refresh token has already been used. Please sign in again.",
+} as const;
+
+export const AUTHORIZATION_ERROR_MESSAGES = {
+  INSUFFICIENT_PERMISSIONS: "You do not have permission to perform this action.",
+} as const;
+
+export const COMMON_ERROR_MESSAGES = {
+  RESOURCE_NOT_FOUND: "Resource not found.",
+} as const;
+
+export const USER_ERROR_MESSAGES = {
+  NOT_FOUND: "User not found.",
+} as const;
+
+export const ADDRESS_ERROR_MESSAGES = {
+  ID_REQUIRED: "Address ID is required.",
+  NOT_FOUND: "Address not found.",
+} as const;
+
+export const PRODUCT_ERROR_MESSAGES = {
+  NOT_FOUND: "Product not found.",
+  UNAVAILABLE: "This product is currently unavailable.",
+} as const;
+
+export const CATEGORY_ERROR_MESSAGES = {
+  NOT_FOUND: "Product category not found.",
+} as const;
+
+export const CART_ERROR_MESSAGES = {
+  EMPTY: "Your cart is empty.",
+  ITEM_NOT_FOUND: "Cart item not found.",
+  NOT_FOUND: "Cart not found.",
+  INSUFFICIENT_STOCK: "There is not enough stock to fulfill this cart.",
+} as const;
+
+export const WISHLIST_ERROR_MESSAGES = {
+  ITEM_NOT_FOUND: "Wishlist item not found.",
+  NOT_FOUND: "Wishlist not found.",
+} as const;
+
+export const ORDER_ERROR_MESSAGES = {
+  CANNOT_BE_CANCELLED: "This order can no longer be cancelled.",
+  ITEM_NOT_FOUND: "Order item not found.",
+  NOT_FOUND: "Order not found.",
+  PAYMENT_REQUIRED: "Payment is required before this order can be confirmed.",
+} as const;
+
+export const PAYMENT_ERROR_MESSAGES = {
+  FAILED: "Payment could not be completed. Please try again.",
+  INVALID_SIGNATURE: "The payment verification could not be completed.",
+  NOT_FOUND: "Payment record not found.",
+  REFUND_FAILED: "The refund could not be processed. Please try again later.",
+} as const;
+
+export const COUPON_ERROR_MESSAGES = {
+  EXPIRED: "This coupon has expired.",
+  INVALID: "This coupon is invalid or cannot be applied to this order.",
+  USAGE_LIMIT_REACHED: "This coupon has reached its usage limit.",
+} as const;
+
+export const INVENTORY_ERROR_MESSAGES = {
+  INSUFFICIENT_STOCK: "There is not enough stock available.",
+  NOT_FOUND: "Inventory record not found.",
+} as const;
+
+export const REVIEW_ERROR_MESSAGES = {
+  ALREADY_SUBMITTED: "You have already reviewed this product.",
+  NOT_FOUND: "Review not found.",
+  PURCHASE_REQUIRED: "You must purchase this product before reviewing it.",
+} as const;
+
+export const SHIPPING_ERROR_MESSAGES = {
+  NOT_FOUND: "Shipping information not found.",
+  SERVICE_UNAVAILABLE: "Shipping is temporarily unavailable for this address.",
+} as const;
+
+export const ADMIN_ERROR_MESSAGES = {
+  OPERATION_NOT_ALLOWED: "This administrative action is not allowed.",
+  RESOURCE_NOT_FOUND: "The requested administrative resource was not found.",
+} as const;
+
+export const VALIDATION_ERROR_MESSAGES = {
+  INVALID_ROUTE_PARAMETERS: "Invalid route parameters.",
+  VALIDATION_FAILED: "Validation failed.",
+} as const;
+
+export const DATABASE_ERROR_MESSAGES = {
+  RECORD_ALREADY_EXISTS: "A record with that value already exists.",
+  OPERATION_FAILED: "The request could not be completed right now.",
+} as const;
+
+export const REDIS_ERROR_MESSAGES = {
+  SERVICE_UNAVAILABLE: "This service is temporarily unavailable. Please try again.",
+} as const;
+
+export const ROUTE_ERROR_MESSAGES = {
+  NOT_FOUND: "Route not found.",
+} as const;
+
+export const SERVER_ERROR_MESSAGES = {
+  INTERNAL_ERROR: "Internal server error.",
+} as const;

@@ -1,0 +1,90 @@
+export const AUTH_SUCCESS_MESSAGES = {
+  LOGGED_IN: "You have signed in successfully.",
+  LOGGED_OUT: "You have signed out successfully.",
+  REGISTERED: "Your account has been created successfully.",
+  TOKEN_REFRESHED: "Your session has been refreshed successfully.",
+} as const;
+
+export const USER_SUCCESS_MESSAGES = {
+  PROFILE_RETRIEVED: "Profile retrieved successfully.",
+  PROFILE_UPDATED: "Profile updated successfully.",
+  STATUS_UPDATED: "User status updated successfully.",
+  USER_CREATED: "User created successfully.",
+} as const;
+
+export const ADDRESS_SUCCESS_MESSAGES = {
+  CREATED: "Address added successfully.",
+  DELETED: "Address deleted successfully.",
+  LIST_RETRIEVED: "Addresses retrieved successfully.",
+  RETRIEVED: "Address retrieved successfully.",
+  UPDATED: "Address updated successfully.",
+} as const;
+
+export const PRODUCT_SUCCESS_MESSAGES = {
+  CREATED: "Product created successfully.",
+  DELETED: "Product deleted successfully.",
+  LIST_RETRIEVED: "Products retrieved successfully.",
+  RETRIEVED: "Product retrieved successfully.",
+  UPDATED: "Product updated successfully.",
+} as const;
+
+export const CATEGORY_SUCCESS_MESSAGES = {
+  CREATED: "Product category created successfully.",
+  DELETED: "Product category deleted successfully.",
+  LIST_RETRIEVED: "Product categories retrieved successfully.",
+  UPDATED: "Product category updated successfully.",
+} as const;
+
+export const CART_SUCCESS_MESSAGES = {
+  CLEARED: "Cart cleared successfully.",
+  ITEM_ADDED: "Item added to your cart.",
+  ITEM_REMOVED: "Item removed from your cart.",
+  ITEM_UPDATED: "Cart item updated successfully.",
+  RETRIEVED: "Cart retrieved successfully.",
+} as const;
+
+export const WISHLIST_SUCCESS_MESSAGES = {
+  ITEM_ADDED: "Item added to your wishlist.",
+  ITEM_REMOVED: "Item removed from your wishlist.",
+  RETRIEVED: "Wishlist retrieved successfully.",
+} as const;
+
+export const ORDER_SUCCESS_MESSAGES = {
+  CANCELLED: "Order cancelled successfully.",
+  CREATED: "Order placed successfully.",
+  LIST_RETRIEVED: "Orders retrieved successfully.",
+  RETRIEVED: "Order retrieved successfully.",
+  STATUS_UPDATED: "Order status updated successfully.",
+} as const;
+
+export const PAYMENT_SUCCESS_MESSAGES = {
+  COMPLETED: "Payment completed successfully.",
+  REFUND_ISSUED: "Refund processed successfully.",
+  VERIFIED: "Payment verified successfully.",
+} as const;
+
+export const COUPON_SUCCESS_MESSAGES = {
+  APPLIED: "Coupon applied successfully.",
+  CREATED: "Coupon created successfully.",
+  DELETED: "Coupon deleted successfully.",
+  UPDATED: "Coupon updated successfully.",
+} as const;
+
+export const INVENTORY_SUCCESS_MESSAGES = {
+  STOCK_UPDATED: "Inventory updated successfully.",
+} as const;
+
+export const REVIEW_SUCCESS_MESSAGES = {
+  CREATED: "Review submitted successfully.",
+  DELETED: "Review deleted successfully.",
+  UPDATED: "Review updated successfully.",
+} as const;
+
+export const SHIPPING_SUCCESS_MESSAGES = {
+  DETAILS_RETRIEVED: "Shipping details retrieved successfully.",
+  STATUS_UPDATED: "Shipping status updated successfully.",
+} as const;
+
+export const ADMIN_SUCCESS_MESSAGES = {
+  OPERATION_COMPLETED: "Administrative operation completed successfully.",
+} as const;

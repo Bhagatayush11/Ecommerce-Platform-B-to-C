@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AUTH_ERROR_MESSAGES } from "../../common/constants";
 
 export const registerSchema = z
   .object({
@@ -18,7 +19,7 @@ export const loginSchema = z
   })
   .strict()
   .refine((value) => Boolean(value.email) !== Boolean(value.phone), {
-    message: "Provide either email or phone, not both",
+    message: AUTH_ERROR_MESSAGES.PROVIDE_ONE_LOGIN_IDENTIFIER,
   });
 
 export const refreshTokenSchema = z

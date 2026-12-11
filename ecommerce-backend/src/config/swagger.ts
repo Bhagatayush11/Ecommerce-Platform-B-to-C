@@ -1,6 +1,7 @@
 import { Express } from "express";
 import { OpenAPIV3 } from "openapi-types";
 import swaggerUi from "swagger-ui-express";
+import { APP_CONSTANTS, HTTP_STATUS } from "../common/constants";
 
 const ref = (name: string): OpenAPIV3.ReferenceObject => ({
   $ref: `#/components/schemas/${name}`,
@@ -620,7 +621,10 @@ export const swaggerDocument: OpenAPIV3.Document = {
             type: "string",
             description: "Opaque refresh token; store securely.",
           },
-          tokenType: { type: "string", enum: ["Bearer"] },
+          tokenType: {
+            type: "string",
+            enum: [APP_CONSTANTS.BEARER_TOKEN_TYPE],
+          },
           expiresIn: {
             type: "integer",
             description: "Access token lifetime in seconds.",
@@ -751,7 +755,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
             type: "string",
             minLength: 2,
             maxLength: 100,
-            default: "India",
+            default: APP_CONSTANTS.DEFAULT_COUNTRY,
           },
           postalCode: { type: "string", minLength: 4, maxLength: 20 },
           isDefault: { type: "boolean", default: false },
@@ -784,7 +788,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
 
 export function setupSwagger(app: Express): void {
   app.get("/api-docs.json", (_req, res) => {
-    res.status(200).json(swaggerDocument);
+    res.status(HTTP_STATUS.OK).json(swaggerDocument);
   });
   app.use(
     "/api-docs",

@@ -21,6 +21,11 @@ import {
   notFoundError,
   unauthorized,
 } from "../../common/errors/http-errors";
+import {
+  AUTH_ERROR_MESSAGES,
+  ADDRESS_ERROR_MESSAGES,
+  USER_ERROR_MESSAGES,
+} from "../../common/constants";
 
 export class UserService {
   constructor(private readonly users: UserRepository) {}
@@ -32,7 +37,7 @@ export class UserService {
   async getProfile(id: string) {
     const user = await this.users.findById(id);
     if (!user) {
-      throw notFoundError("User not found");
+      throw notFoundError(USER_ERROR_MESSAGES.NOT_FOUND);
     }
     return toUserResponseDTO(user);
   }
@@ -40,7 +45,7 @@ export class UserService {
   async getCompleteProfile(id: string): Promise<CompleteUserDTO> {
     const user = await this.users.findCompleteById(id);
     if (!user) {
-      throw notFoundError("User not found");
+      throw notFoundError(USER_ERROR_MESSAGES.NOT_FOUND);
     }
 
     return toCompleteUserDTO(user);
@@ -49,7 +54,7 @@ export class UserService {
   async getAuthorizationContext(id: string) {
     const user = await this.users.findAuthorizationById(id);
     if (!user || user.status !== UserStatus.ACTIVE) {
-      throw unauthorized("Authentication required");
+      throw unauthorized(AUTH_ERROR_MESSAGES.AUTHENTICATION_REQUIRED);
     }
 
     return {
@@ -87,7 +92,7 @@ export class UserService {
   async updateProfile(id: string, data: UpdateProfileInput) {
     const user = await this.users.findById(id);
     if (!user) {
-      throw notFoundError("User not found");
+      throw notFoundError(USER_ERROR_MESSAGES.NOT_FOUND);
     }
 
     const updateData: Prisma.UserUpdateInput = {
@@ -102,7 +107,7 @@ export class UserService {
   async updateStatus(id: string, status: UserStatus) {
     const user = await this.users.findById(id);
     if (!user) {
-      throw notFoundError("User not found");
+      throw notFoundError(USER_ERROR_MESSAGES.NOT_FOUND);
     }
 
     return toUserResponseDTO(await this.users.updateStatus(id, status));
@@ -116,7 +121,7 @@ export class UserService {
   async getAddress(userId: string, addressId: string) {
     const address = await this.users.findAddressById(addressId, userId);
     if (!address) {
-      throw notFoundError("Address not found");
+      throw notFoundError(ADDRESS_ERROR_MESSAGES.NOT_FOUND);
     }
     return toAddressResponseDTO(address);
   }
@@ -132,7 +137,7 @@ export class UserService {
   ) {
     const address = await this.users.findAddressById(addressId, userId);
     if (!address) {
-      throw notFoundError("Address not found");
+      throw notFoundError(ADDRESS_ERROR_MESSAGES.NOT_FOUND);
     }
     const updatedAddress = await this.users.updateAddress(
       addressId,
@@ -140,7 +145,7 @@ export class UserService {
       data,
     );
     if (!updatedAddress) {
-      throw notFoundError("Address not found");
+      throw notFoundError(ADDRESS_ERROR_MESSAGES.NOT_FOUND);
     }
     return toAddressResponseDTO(updatedAddress);
   }
@@ -148,7 +153,7 @@ export class UserService {
   async deleteAddress(userId: string, addressId: string) {
     const result = await this.users.deleteAddress(addressId, userId);
     if (result.count === 0) {
-      throw notFoundError("Address not found");
+      throw notFoundError(ADDRESS_ERROR_MESSAGES.NOT_FOUND);
     }
   }
 }

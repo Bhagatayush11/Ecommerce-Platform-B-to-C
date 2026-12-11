@@ -10,6 +10,11 @@ import {
   badRequest,
   unauthorized,
 } from "../../common/errors/http-errors";
+import {
+  ADDRESS_ERROR_MESSAGES,
+  AUTH_ERROR_MESSAGES,
+  HTTP_STATUS,
+} from "../../common/constants";
 
 type AuthenticatedRequest = Request;
 
@@ -18,7 +23,7 @@ export class UserController {
 
   private getUserId(req: AuthenticatedRequest): string {
     if (!req.user?.id) {
-      throw unauthorized("Authentication required");
+      throw unauthorized(AUTH_ERROR_MESSAGES.AUTHENTICATION_REQUIRED);
     }
     return req.user.id;
   }
@@ -26,7 +31,7 @@ export class UserController {
   private getAddressId(req: AuthenticatedRequest): string {
     const { addressId } = req.params as AddressParams;
     if (!addressId) {
-      throw badRequest("Address ID is required");
+      throw badRequest(ADDRESS_ERROR_MESSAGES.ID_REQUIRED);
     }
     return addressId;
   }
@@ -97,7 +102,7 @@ export class UserController {
     try {
       const data = req.body as CreateAddressInput;
       res
-        .status(201)
+        .status(HTTP_STATUS.CREATED)
         .json(await this.users.createAddress(this.getUserId(req), data));
     } catch (error) {
       this.handleError(error, next);
@@ -133,7 +138,7 @@ export class UserController {
         this.getUserId(req),
         this.getAddressId(req),
       );
-      res.status(204).send();
+      res.status(HTTP_STATUS.NO_CONTENT).send();
     } catch (error) {
       this.handleError(error, next);
     }

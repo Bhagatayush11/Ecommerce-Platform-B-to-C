@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from "express";
+import { ROUTE_ERROR_MESSAGES } from "../constants";
 import { notFoundError } from "../errors/http-errors";
 
 export function notFound(
@@ -6,5 +7,5 @@ export function notFound(
   _res: Response,
   next: NextFunction,
 ) {
-  next(notFoundError("Route not found"));
+  next(notFoundError(ROUTE_ERROR_MESSAGES.NOT_FOUND));
 }

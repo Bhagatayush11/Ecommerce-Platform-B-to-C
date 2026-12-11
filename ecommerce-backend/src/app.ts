@@ -5,6 +5,7 @@ import { errorHandler } from "./common/middleware/error-handler";
 import { notFound } from "./common/middleware/not-found";
 import { setupSwagger } from "./config/swagger";
 import { createApiRouter } from "./routes";
+import { HTTP_STATUS } from "./common/constants";
 
 export function createApp(database: PrismaClient = prisma) {
   const app = express();
@@ -13,10 +14,10 @@ export function createApp(database: PrismaClient = prisma) {
   app.use(express.json({ limit: "1mb" }));
 
   app.get("/", (_req, res) => {
-    res.status(200).send("Server running");
+    res.status(HTTP_STATUS.OK).send("Server running");
   });
   app.get("/health", (_req, res) => {
-    res.status(200).json({ status: "ok" });
+    res.status(HTTP_STATUS.OK).json({ status: "ok" });
   });
   setupSwagger(app);
   app.use("/api", createApiRouter(database));
