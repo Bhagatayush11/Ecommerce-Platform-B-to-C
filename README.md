@@ -27,6 +27,14 @@ npm run dev
 Ensure `DATABASE_URL` points to your local development database before running
 the migration command.
 
+Redis caching is optional. Set `REDIS_URL` in `.env` to enable it. When the API
+runs on your host and Redis runs through Docker Compose, use
+`redis://127.0.0.1:<REDIS_PORT>`; the client uses `REDIS_PASSWORD` for
+authentication when configured. For an API running in the Compose network, use
+the Redis service hostname `redis` instead of `127.0.0.1`. If Redis is
+unavailable, cache operations are bypassed and MySQL remains the source of
+truth.
+
 ## Swagger
 
 Open `http://localhost:<PORT>/api-docs` for the interactive API documentation,
