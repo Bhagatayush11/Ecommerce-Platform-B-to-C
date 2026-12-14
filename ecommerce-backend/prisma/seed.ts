@@ -1,32 +1,11 @@
 import { PrismaClient } from "../generated/prisma/client"; 
-import { ROLES } from "../src/common/constants/roles";
-import { PERMISSIONS } from "../src/common/constants/permissions";
+import {
+  PERMISSION_DESCRIPTIONS,
+  PERMISSIONS,
+  ROLES,
+} from "../src/common/constants";
 
 const prisma = new PrismaClient();
-
-const permissionDescriptions: Record<string, string> = {
-  "users:read": "View users",
-  "users:update": "Update users",
-  "users:delete": "Delete users",
-
-  "products:read": "View products",
-  "products:create": "Create products",
-  "products:update": "Update products",
-  "products:delete": "Delete products",
-
-  "orders:read": "View orders",
-  "orders:update": "Update orders",
-
-  "inventory:read": "View inventory",
-  "inventory:update": "Update inventory",
-
-  "categories:manage": "Manage categories",
-  "coupons:manage": "Manage coupons",
-  "roles:manage": "Manage roles and permissions",
-};
-
-
-
 
 async function main() {
   const permissions = Object.values(PERMISSIONS);
@@ -35,11 +14,11 @@ async function main() {
     await prisma.permission.upsert({
       where: { key },
       update: {
-        description: permissionDescriptions[key],
+        description: PERMISSION_DESCRIPTIONS[key],
       },
       create: {
         key,
-        description: permissionDescriptions[key],
+        description: PERMISSION_DESCRIPTIONS[key],
       },
     });
   }

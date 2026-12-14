@@ -1,7 +1,12 @@
 import { Express } from "express";
 import { OpenAPIV3 } from "openapi-types";
 import swaggerUi from "swagger-ui-express";
-import { APP_CONSTANTS, HTTP_STATUS } from "../common/constants";
+import { AddressType, UserStatus } from "../../generated/prisma";
+import {
+  APP_CONSTANTS,
+  HTTP_STATUS,
+  VALIDATION_LIMITS,
+} from "../common/constants";
 
 const ref = (name: string): OpenAPIV3.ReferenceObject => ({
   $ref: `#/components/schemas/${name}`,
@@ -16,7 +21,11 @@ const addressIdParameter: OpenAPIV3.ParameterObject = {
   in: "path",
   required: true,
   description: "ID of an address owned by the authenticated customer.",
-  schema: { type: "string", minLength: 1, maxLength: 30 },
+  schema: {
+    type: "string",
+    minLength: VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH,
+    maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH,
+  },
 };
 
 const addressIdParameterRef: OpenAPIV3.ReferenceObject = {
@@ -60,7 +69,7 @@ const createAddressOperation: OpenAPIV3.OperationObject = {
       "application/json": {
         schema: ref("CreateAddressRequest"),
         example: {
-          type: "HOME",
+          type: AddressType.HOME,
           fullName: "Aarav Sharma",
           phone: "+919876543210",
           addressLine1: "12 Example Road",
@@ -469,11 +478,11 @@ export const swaggerDocument: OpenAPIV3.Document = {
       },
       UserStatus: {
         type: "string",
-        enum: ["ACTIVE", "INACTIVE", "DELETED"],
+        enum: Object.values(UserStatus),
       },
       AddressType: {
         type: "string",
-        enum: ["HOME", "WORK", "OTHER"],
+        enum: Object.values(AddressType),
       },
       User: {
         type: "object",
@@ -491,11 +500,26 @@ export const swaggerDocument: OpenAPIV3.Document = {
           "updatedAt",
         ],
         properties: {
-          id: { type: "string", maxLength: 30 },
-          firstName: { type: "string", maxLength: 100 },
-          lastName: { type: "string", nullable: true, maxLength: 100 },
-          email: { type: "string", format: "email", maxLength: 191 },
-          phone: { type: "string", nullable: true, maxLength: 20 },
+          id: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH },
+          firstName: {
+            type: "string",
+            maxLength: VALIDATION_LIMITS.FIRST_NAME_MAX_LENGTH,
+          },
+          lastName: {
+            type: "string",
+            nullable: true,
+            maxLength: VALIDATION_LIMITS.LAST_NAME_MAX_LENGTH,
+          },
+          email: {
+            type: "string",
+            format: "email",
+            maxLength: VALIDATION_LIMITS.EMAIL_MAX_LENGTH,
+          },
+          phone: {
+            type: "string",
+            nullable: true,
+            maxLength: VALIDATION_LIMITS.PHONE_MAX_LENGTH,
+          },
           status: ref("UserStatus"),
           emailVerifiedAt: {
             type: "string",
@@ -511,7 +535,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
             type: "string",
             format: "uri",
             nullable: true,
-            maxLength: 500,
+            maxLength: VALIDATION_LIMITS.AVATAR_URL_MAX_LENGTH,
           },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
@@ -521,7 +545,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         type: "object",
         required: ["id", "key", "description"],
         properties: {
-          id: { type: "string", maxLength: 30 },
+          id: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH },
           key: { type: "string", maxLength: 100 },
           description: { type: "string", nullable: true, maxLength: 255 },
         },
@@ -530,7 +554,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         type: "object",
         required: ["id", "name", "description", "permissions"],
         properties: {
-          id: { type: "string", maxLength: 30 },
+          id: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH },
           name: { type: "string", maxLength: 50 },
           description: { type: "string", nullable: true, maxLength: 255 },
           permissions: {
@@ -543,8 +567,14 @@ export const swaggerDocument: OpenAPIV3.Document = {
         type: "object",
         required: ["userId", "roleId", "assignedAt", "role"],
         properties: {
-          userId: { type: "string", maxLength: 30 },
-          roleId: { type: "string", maxLength: 30 },
+          userId: {
+            type: "string",
+            maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH,
+          },
+          roleId: {
+            type: "string",
+            maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH,
+          },
           assignedAt: { type: "string", format: "date-time" },
           role: ref("Role"),
         },
@@ -587,17 +617,46 @@ export const swaggerDocument: OpenAPIV3.Document = {
           "updatedAt",
         ],
         properties: {
-          id: { type: "string", maxLength: 30 },
+          id: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH },
           type: ref("AddressType"),
-          fullName: { type: "string", maxLength: 150 },
-          phone: { type: "string", maxLength: 20 },
-          addressLine1: { type: "string", maxLength: 255 },
-          addressLine2: { type: "string", nullable: true, maxLength: 255 },
-          landmark: { type: "string", nullable: true, maxLength: 150 },
-          city: { type: "string", maxLength: 100 },
-          state: { type: "string", maxLength: 100 },
-          country: { type: "string", maxLength: 100 },
-          postalCode: { type: "string", maxLength: 20 },
+          fullName: {
+            type: "string",
+            maxLength: VALIDATION_LIMITS.ADDRESS_NAME_MAX_LENGTH,
+          },
+          phone: {
+            type: "string",
+            maxLength: VALIDATION_LIMITS.PHONE_MAX_LENGTH,
+          },
+          addressLine1: {
+            type: "string",
+            maxLength: VALIDATION_LIMITS.ADDRESS_LINE_MAX_LENGTH,
+          },
+          addressLine2: {
+            type: "string",
+            nullable: true,
+            maxLength: VALIDATION_LIMITS.ADDRESS_LINE_MAX_LENGTH,
+          },
+          landmark: {
+            type: "string",
+            nullable: true,
+            maxLength: VALIDATION_LIMITS.LANDMARK_MAX_LENGTH,
+          },
+          city: {
+            type: "string",
+            maxLength: VALIDATION_LIMITS.LOCALITY_MAX_LENGTH,
+          },
+          state: {
+            type: "string",
+            maxLength: VALIDATION_LIMITS.LOCALITY_MAX_LENGTH,
+          },
+          country: {
+            type: "string",
+            maxLength: VALIDATION_LIMITS.COUNTRY_MAX_LENGTH,
+          },
+          postalCode: {
+            type: "string",
+            maxLength: VALIDATION_LIMITS.POSTAL_CODE_MAX_LENGTH,
+          },
           isDefault: { type: "boolean" },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
@@ -632,29 +691,33 @@ export const swaggerDocument: OpenAPIV3.Document = {
         additionalProperties: false,
         required: ["firstName", "email", "password"],
         properties: {
-          firstName: { type: "string", minLength: 2, maxLength: 100 },
+          firstName: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.FIRST_NAME_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.FIRST_NAME_MAX_LENGTH,
+          },
           lastName: {
             type: "string",
             nullable: true,
-            maxLength: 100,
+            maxLength: VALIDATION_LIMITS.LAST_NAME_MAX_LENGTH,
           },
           email: {
             type: "string",
             format: "email",
-            maxLength: 191,
+            maxLength: VALIDATION_LIMITS.EMAIL_MAX_LENGTH,
             description: "Normalized to lowercase.",
           },
           phone: {
             type: "string",
             nullable: true,
-            minLength: 10,
-            maxLength: 20,
+            minLength: VALIDATION_LIMITS.PHONE_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.PHONE_MAX_LENGTH,
           },
           password: {
             type: "string",
             format: "password",
-            minLength: 8,
-            maxLength: 255,
+            minLength: VALIDATION_LIMITS.PASSWORD_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.PASSWORD_MAX_LENGTH,
           },
         },
       },
@@ -665,12 +728,16 @@ export const swaggerDocument: OpenAPIV3.Document = {
             additionalProperties: false,
             required: ["email", "password"],
             properties: {
-              email: { type: "string", format: "email", maxLength: 191 },
+              email: {
+                type: "string",
+                format: "email",
+                maxLength: VALIDATION_LIMITS.EMAIL_MAX_LENGTH,
+              },
               password: {
                 type: "string",
                 format: "password",
-                minLength: 1,
-                maxLength: 255,
+                minLength: VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH,
+                maxLength: VALIDATION_LIMITS.PASSWORD_MAX_LENGTH,
               },
             },
           },
@@ -679,12 +746,16 @@ export const swaggerDocument: OpenAPIV3.Document = {
             additionalProperties: false,
             required: ["phone", "password"],
             properties: {
-              phone: { type: "string", minLength: 10, maxLength: 20 },
+              phone: {
+                type: "string",
+                minLength: VALIDATION_LIMITS.PHONE_MIN_LENGTH,
+                maxLength: VALIDATION_LIMITS.PHONE_MAX_LENGTH,
+              },
               password: {
                 type: "string",
                 format: "password",
-                minLength: 1,
-                maxLength: 255,
+                minLength: VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH,
+                maxLength: VALIDATION_LIMITS.PASSWORD_MAX_LENGTH,
               },
             },
           },
@@ -695,26 +766,38 @@ export const swaggerDocument: OpenAPIV3.Document = {
         additionalProperties: false,
         required: ["refreshToken"],
         properties: {
-          refreshToken: { type: "string", minLength: 1, maxLength: 255 },
+          refreshToken: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.REFRESH_TOKEN_MAX_LENGTH,
+          },
         },
       },
       UpdateProfileRequest: {
         type: "object",
         additionalProperties: false,
         properties: {
-          firstName: { type: "string", minLength: 2, maxLength: 100 },
-          lastName: { type: "string", nullable: true, maxLength: 100 },
+          firstName: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.FIRST_NAME_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.FIRST_NAME_MAX_LENGTH,
+          },
+          lastName: {
+            type: "string",
+            nullable: true,
+            maxLength: VALIDATION_LIMITS.LAST_NAME_MAX_LENGTH,
+          },
           phone: {
             type: "string",
             nullable: true,
-            minLength: 10,
-            maxLength: 20,
+            minLength: VALIDATION_LIMITS.PHONE_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.PHONE_MAX_LENGTH,
           },
           avatarUrl: {
             type: "string",
             format: "uri",
             nullable: true,
-            maxLength: 500,
+            maxLength: VALIDATION_LIMITS.AVATAR_URL_MAX_LENGTH,
           },
         },
       },
@@ -733,27 +816,58 @@ export const swaggerDocument: OpenAPIV3.Document = {
           type: {
             allOf: [ref("AddressType")],
             description: "Defaults to HOME.",
-            default: "HOME",
+            default: AddressType.HOME,
           },
-          fullName: { type: "string", minLength: 2, maxLength: 150 },
-          phone: { type: "string", minLength: 10, maxLength: 20 },
-          addressLine1: { type: "string", minLength: 5, maxLength: 255 },
+          fullName: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.ADDRESS_NAME_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.ADDRESS_NAME_MAX_LENGTH,
+          },
+          phone: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.PHONE_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.PHONE_MAX_LENGTH,
+          },
+          addressLine1: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.ADDRESS_LINE_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.ADDRESS_LINE_MAX_LENGTH,
+          },
           addressLine2: {
             type: "string",
             nullable: true,
-            maxLength: 255,
+            maxLength: VALIDATION_LIMITS.ADDRESS_LINE_MAX_LENGTH,
           },
-          landmark: { type: "string", nullable: true, maxLength: 150 },
-          city: { type: "string", minLength: 2, maxLength: 100 },
-          state: { type: "string", minLength: 2, maxLength: 100 },
+          landmark: {
+            type: "string",
+            nullable: true,
+            maxLength: VALIDATION_LIMITS.LANDMARK_MAX_LENGTH,
+          },
+          city: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.LOCALITY_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.LOCALITY_MAX_LENGTH,
+          },
+          state: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.LOCALITY_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.LOCALITY_MAX_LENGTH,
+          },
           country: {
             type: "string",
-            minLength: 2,
-            maxLength: 100,
+            minLength: VALIDATION_LIMITS.COUNTRY_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.COUNTRY_MAX_LENGTH,
             default: APP_CONSTANTS.DEFAULT_COUNTRY,
           },
-          postalCode: { type: "string", minLength: 4, maxLength: 20 },
-          isDefault: { type: "boolean", default: false },
+          postalCode: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.POSTAL_CODE_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.POSTAL_CODE_MAX_LENGTH,
+          },
+          isDefault: {
+            type: "boolean",
+            default: APP_CONSTANTS.DEFAULT_ADDRESS_IS_DEFAULT,
+          },
         },
       },
       UpdateAddressRequest: {
@@ -761,19 +875,51 @@ export const swaggerDocument: OpenAPIV3.Document = {
         additionalProperties: false,
         properties: {
           type: ref("AddressType"),
-          fullName: { type: "string", minLength: 2, maxLength: 150 },
-          phone: { type: "string", minLength: 10, maxLength: 20 },
-          addressLine1: { type: "string", minLength: 5, maxLength: 255 },
+          fullName: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.ADDRESS_NAME_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.ADDRESS_NAME_MAX_LENGTH,
+          },
+          phone: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.PHONE_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.PHONE_MAX_LENGTH,
+          },
+          addressLine1: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.ADDRESS_LINE_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.ADDRESS_LINE_MAX_LENGTH,
+          },
           addressLine2: {
             type: "string",
             nullable: true,
-            maxLength: 255,
+            maxLength: VALIDATION_LIMITS.ADDRESS_LINE_MAX_LENGTH,
           },
-          landmark: { type: "string", nullable: true, maxLength: 255 },
-          city: { type: "string", minLength: 2, maxLength: 100 },
-          state: { type: "string", minLength: 2, maxLength: 100 },
-          country: { type: "string", minLength: 2, maxLength: 100 },
-          postalCode: { type: "string", minLength: 4, maxLength: 20 },
+          landmark: {
+            type: "string",
+            nullable: true,
+            maxLength: VALIDATION_LIMITS.LANDMARK_MAX_LENGTH,
+          },
+          city: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.LOCALITY_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.LOCALITY_MAX_LENGTH,
+          },
+          state: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.LOCALITY_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.LOCALITY_MAX_LENGTH,
+          },
+          country: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.COUNTRY_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.COUNTRY_MAX_LENGTH,
+          },
+          postalCode: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.POSTAL_CODE_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.POSTAL_CODE_MAX_LENGTH,
+          },
           isDefault: { type: "boolean" },
         },
       },

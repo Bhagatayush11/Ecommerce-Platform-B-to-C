@@ -1,5 +1,7 @@
-export type UserStatusDTO = "ACTIVE" | "INACTIVE" | "DELETED";
-export type AddressTypeDTO = "HOME" | "WORK" | "OTHER";
+import type { AddressType, UserStatus } from "../../../generated/prisma";
+
+export type UserStatusDTO = UserStatus;
+export type AddressTypeDTO = AddressType;
 
 export interface UserResponseDTO {
   id: string;

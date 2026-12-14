@@ -1,11 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import jwt, { JsonWebTokenError } from "jsonwebtoken";
-import { AUTH_ERROR_MESSAGES } from "../constants";
+import { APP_CONSTANTS, AUTH_ERROR_MESSAGES } from "../constants";
 import { unauthorized } from "../errors/http-errors";
 import { env } from "../../config/env";
-
-const JWT_ISSUER = "ecommerce-backend";
-const JWT_AUDIENCE = "ecommerce-api";
 
 export function createAccessToken(userId: string) {
   return {
@@ -14,8 +11,8 @@ export function createAccessToken(userId: string) {
       env.JWT_ACCESS_SECRET,
       {
         expiresIn: env.JWT_ACCESS_TTL_SECONDS,
-        issuer: JWT_ISSUER,
-        audience: JWT_AUDIENCE,
+        issuer: APP_CONSTANTS.JWT_ISSUER,
+        audience: APP_CONSTANTS.JWT_AUDIENCE,
       },
     ),
     expiresIn: env.JWT_ACCESS_TTL_SECONDS,
@@ -25,8 +22,8 @@ export function createAccessToken(userId: string) {
 export function verifyAccessToken(token: string): { userId: string } {
   try {
     const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, {
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
+      issuer: APP_CONSTANTS.JWT_ISSUER,
+      audience: APP_CONSTANTS.JWT_AUDIENCE,
     });
 
     if (typeof payload === "string" || typeof payload.sub !== "string") {
@@ -43,7 +40,9 @@ export function verifyAccessToken(token: string): { userId: string } {
 }
 
 export function createRefreshToken(): string {
-  return randomBytes(48).toString("base64url");
+  return randomBytes(APP_CONSTANTS.REFRESH_TOKEN_BYTE_LENGTH).toString(
+    "base64url",
+  );
 }
 
 export function hashToken(token: string): string {

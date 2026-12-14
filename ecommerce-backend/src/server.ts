@@ -2,11 +2,16 @@ import { env } from "./config/env";
 import { createApp } from "./app";
 import { logger } from "./config/logger";
 import { prisma } from "./config/prisma";
+import { APP_CONSTANTS } from "./common/constants";
 
 const port = env.PORT;
 const environment = env.NODE_ENV;
 
-if (!Number.isInteger(port) || port < 1 || port > 65535) {
+if (
+  !Number.isInteger(port) ||
+  port < APP_CONSTANTS.MIN_PORT ||
+  port > APP_CONSTANTS.MAX_PORT
+) {
   logger.fatal(
     { event: "server.startup.failed" },
     "PORT must be set to a valid port number",

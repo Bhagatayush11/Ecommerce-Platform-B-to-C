@@ -21,3 +21,20 @@ export const PERMISSIONS = {
 
 export type PermissionKey =
   (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+
+export const PERMISSION_DESCRIPTIONS: Record<PermissionKey, string> = {
+  [PERMISSIONS.USERS_READ]: "View users",
+  [PERMISSIONS.USERS_UPDATE]: "Update users",
+  [PERMISSIONS.USERS_DELETE]: "Delete users",
+  [PERMISSIONS.PRODUCTS_READ]: "View products",
+  [PERMISSIONS.PRODUCTS_CREATE]: "Create products",
+  [PERMISSIONS.PRODUCTS_UPDATE]: "Update products",
+  [PERMISSIONS.PRODUCTS_DELETE]: "Delete products",
+  [PERMISSIONS.ORDERS_READ]: "View orders",
+  [PERMISSIONS.ORDERS_UPDATE]: "Update orders",
+  [PERMISSIONS.INVENTORY_READ]: "View inventory",
+  [PERMISSIONS.INVENTORY_UPDATE]: "Update inventory",
+  [PERMISSIONS.CATEGORIES_MANAGE]: "Manage categories",
+  [PERMISSIONS.COUPONS_MANAGE]: "Manage coupons",
+  [PERMISSIONS.ROLES_MANAGE]: "Manage roles and permissions",
+};

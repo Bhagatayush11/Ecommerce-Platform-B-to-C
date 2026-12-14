@@ -1,5 +1,6 @@
 import { config } from "dotenv";
 import { z } from "zod";
+import { APP_CONSTANTS } from "../common/constants";
 
 config();
 
@@ -21,7 +22,12 @@ const optionalPort = z.preprocess(
     const normalized = blankToUndefined(value);
     return typeof normalized === "string" ? Number(normalized) : normalized;
   },
-  z.number().int().min(1).max(65535).optional(),
+  z
+    .number()
+    .int()
+    .min(APP_CONSTANTS.MIN_PORT)
+    .max(APP_CONSTANTS.MAX_PORT)
+    .optional(),
 );
 
 function defaultedPort(defaultValue: number) {

@@ -1,21 +1,61 @@
 import { z } from "zod";
-import { AUTH_ERROR_MESSAGES } from "../../common/constants";
+import {
+  AUTH_ERROR_MESSAGES,
+  VALIDATION_LIMITS,
+} from "../../common/constants";
 
 export const registerSchema = z
   .object({
-    firstName: z.string().trim().min(2).max(100),
-    lastName: z.string().trim().max(100).nullable().optional(),
-    email: z.string().trim().email().max(191).toLowerCase(),
-    phone: z.string().trim().min(10).max(20).nullable().optional(),
-    password: z.string().min(8).max(255),
+    firstName: z
+      .string()
+      .trim()
+      .min(VALIDATION_LIMITS.FIRST_NAME_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.FIRST_NAME_MAX_LENGTH),
+    lastName: z
+      .string()
+      .trim()
+      .max(VALIDATION_LIMITS.LAST_NAME_MAX_LENGTH)
+      .nullable()
+      .optional(),
+    email: z
+      .string()
+      .trim()
+      .email()
+      .max(VALIDATION_LIMITS.EMAIL_MAX_LENGTH)
+      .toLowerCase(),
+    phone: z
+      .string()
+      .trim()
+      .min(VALIDATION_LIMITS.PHONE_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.PHONE_MAX_LENGTH)
+      .nullable()
+      .optional(),
+    password: z
+      .string()
+      .min(VALIDATION_LIMITS.PASSWORD_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.PASSWORD_MAX_LENGTH),
   })
   .strict();
 
 export const loginSchema = z
   .object({
-    email: z.string().trim().email().max(191).toLowerCase().optional(),
-    phone: z.string().trim().min(10).max(20).optional(),
-    password: z.string().min(1).max(255),
+    email: z
+      .string()
+      .trim()
+      .email()
+      .max(VALIDATION_LIMITS.EMAIL_MAX_LENGTH)
+      .toLowerCase()
+      .optional(),
+    phone: z
+      .string()
+      .trim()
+      .min(VALIDATION_LIMITS.PHONE_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.PHONE_MAX_LENGTH)
+      .optional(),
+    password: z
+      .string()
+      .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.PASSWORD_MAX_LENGTH),
   })
   .strict()
   .refine((value) => Boolean(value.email) !== Boolean(value.phone), {
@@ -24,7 +64,10 @@ export const loginSchema = z
 
 export const refreshTokenSchema = z
   .object({
-    refreshToken: z.string().min(1).max(255),
+    refreshToken: z
+      .string()
+      .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.REFRESH_TOKEN_MAX_LENGTH),
   })
   .strict();
 

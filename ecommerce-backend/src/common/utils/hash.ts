@@ -1,10 +1,9 @@
 import bcrypt from "bcryptjs";
 import { createHash } from "node:crypto";
-
-const PASSWORD_HASH_ROUNDS = 12;
+import { APP_CONSTANTS } from "../constants";
 
 export function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, PASSWORD_HASH_ROUNDS);
+  return bcrypt.hash(password, APP_CONSTANTS.PASSWORD_HASH_ROUNDS);
 }
 
 export function verifyPassword(
