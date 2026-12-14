@@ -2,12 +2,14 @@ import { Router } from "express";
 import { PrismaClient } from "../../generated/prisma";
 import { createAuthRouter } from "../modules/auth/auth.routes";
 import { createUsersRouter } from "../modules/users/users.routes";
+import { createCategoriesRouter } from "../modules/categories/categories.routes";
 
 export function createApiRouter(prisma: PrismaClient) {
   const router = Router();
 
   router.use("/auth", createAuthRouter(prisma));
   router.use("/users", createUsersRouter(prisma));
+  router.use("/categories", createCategoriesRouter(prisma));
 
   return router;
 }

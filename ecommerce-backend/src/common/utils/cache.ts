@@ -2,6 +2,7 @@ import { logger } from "../../config/logger";
 import {
   redisDel,
   redisGet,
+  redisKeys,
   redisSetEx,
 } from "../../config/redis";
 
@@ -65,7 +66,6 @@ export async function invalidateCacheKeys(
   if (keys.length === 0) {
     return true;
   }
-
   try {
     const deletedCount = await redisDel(...keys);
     logger.debug(
@@ -77,6 +77,20 @@ export async function invalidateCacheKeys(
     logger.warn(
       { event: "cache.invalidation.failed", keyCount: keys.length, err: error },
       "Cache invalidation failed",
+    );
+    return false;
+  }
+}
+
+export async function invalidateCachePattern(pattern: string): Promise<boolean> {
+  try {
+    const keys = await redisKeys(pattern);
+    if (keys.length === 0) return true;
+    return invalidateCacheKeys(...keys);
+  } catch (error) {
+    logger.warn(
+      { event: "cache.pattern.invalidation.failed", pattern, err: error },
+      "Cache pattern invalidation failed",
     );
     return false;
   }

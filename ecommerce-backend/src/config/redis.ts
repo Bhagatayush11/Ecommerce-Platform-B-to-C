@@ -133,6 +133,21 @@ export async function redisExists(key: string): Promise<boolean> {
   return (await getReadyClient().exists(key)) > 0;
 }
 
+export async function redisKeys(pattern: string): Promise<string[]> {
+  const keys: string[] = [];
+  for await (const key of getReadyClient().scanIterator({
+    MATCH: pattern,
+    COUNT: 100,
+  })) {
+    if (Array.isArray(key)) {
+      keys.push(...key);
+    } else {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
 export async function redisExpire(
   key: string,
   seconds: number,

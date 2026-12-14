@@ -144,3 +144,23 @@ model Address {
   @@index([userId])
   @@map("addresses")
 }
+
+model Category {
+  id          Int     @id @default(autoincrement())
+  name        String  @db.VarChar(100)
+  slug        String  @unique @db.VarChar(120)
+  description String? @db.Text
+  imageUrl    String? @map("image_url") @db.VarChar(500)
+  parentId    Int?    @map("parent_id")
+  isActive    Boolean @default(true) @map("is_active")
+
+  parent        Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  subcategories Category[] @relation("CategoryHierarchy")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([parentId])
+  @@index([isActive])
+  @@map("categories")
+}

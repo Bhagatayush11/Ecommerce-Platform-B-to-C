@@ -11,7 +11,11 @@ export default defineConfig({
     testTimeout: 10_000,
     coverage: {
       provider: "v8",
-      include: ["src/modules/auth/**/*.ts", "src/modules/users/**/*.ts"],
+      include: [
+        "src/modules/auth/**/*.ts",
+        "src/modules/users/**/*.ts",
+        "src/modules/categories/**/*.ts",
+      ],
       exclude: ["**/*.routes.ts", "**/*.dto.ts", "**/*.validation.ts"],
     },
   },

@@ -181,6 +181,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
   tags: [
     { name: "Auth", description: "Customer registration and token sessions." },
     { name: "Users", description: "Authenticated customer profile and addresses." },
+    { name: "Categories", description: "Public and administrative category management." },
   ],
   paths: {
     "/auth/register": {
@@ -314,6 +315,110 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
       },
     },
+    "/categories": {
+      get: {
+        tags: ["Categories"],
+        operationId: "listCategories",
+        summary: "List categories",
+        description: "Lists categories. Public requests receive active categories only; an authenticated category manager may include inactive categories.",
+        parameters: [
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
+          { name: "search", in: "query", schema: { type: "string", maxLength: 100 } },
+          { name: "isActive", in: "query", schema: { type: "boolean" } },
+          { name: "parentId", in: "query", schema: { type: "integer", minimum: 1, nullable: true } },
+          { name: "sortBy", in: "query", schema: { type: "string", enum: ["name", "createdAt", "updatedAt"], default: "createdAt" } },
+          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"], default: "desc" } },
+        ],
+        responses: {
+          "200": { description: "Paginated category list.", content: { "application/json": { schema: ref("CategoryList") } } },
+          "400": responseRef("BadRequest"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+      post: {
+        tags: ["Categories"],
+        operationId: "createCategory",
+        summary: "Create a category",
+        description: "Creates a category. Requires the categories:manage permission.",
+        security: bearerSecurity,
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: ref("CreateCategoryRequest"), example: { name: "Electronics", slug: "electronics", description: "Electronic products", isActive: true } } },
+        },
+        responses: {
+          "201": { description: "Category created.", content: { "application/json": { schema: ref("Category") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "409": responseRef("Conflict"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
+    "/categories/slug/{slug}": {
+      get: {
+        tags: ["Categories"],
+        operationId: "getCategoryBySlug",
+        summary: "Get a category by slug",
+        description: "Returns an active category publicly. Category managers may retrieve inactive categories.",
+        parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string", maxLength: 120 } }],
+        responses: {
+          "200": { description: "Category details.", content: { "application/json": { schema: ref("Category") } } },
+          "400": responseRef("BadRequest"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
+    "/categories/{id}": {
+      get: {
+        tags: ["Categories"],
+        operationId: "getCategoryById",
+        summary: "Get a category by integer ID",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
+        responses: {
+          "200": { description: "Category details.", content: { "application/json": { schema: ref("Category") } } },
+          "400": responseRef("BadRequest"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+      patch: {
+        tags: ["Categories"],
+        operationId: "updateCategory",
+        summary: "Update a category",
+        description: "Updates category fields. Requires the categories:manage permission.",
+        security: bearerSecurity,
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
+        requestBody: { required: true, content: { "application/json": { schema: ref("UpdateCategoryRequest"), example: { isActive: false } } } },
+        responses: {
+          "200": { description: "Category updated.", content: { "application/json": { schema: ref("Category") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "409": responseRef("Conflict"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+      delete: {
+        tags: ["Categories"],
+        operationId: "deleteCategory",
+        summary: "Delete a category",
+        description: "Deletes a category only if it has no subcategories and no products use it.",
+        security: bearerSecurity,
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
+        responses: {
+          "204": { description: "Category deleted." },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
     "/users/me": {
       get: {
         tags: ["Users"],
@@ -430,6 +535,12 @@ export const swaggerDocument: OpenAPIV3.Document = {
           "application/json": { schema: ref("ApiError") },
         },
       },
+      Forbidden: {
+        description: "The authenticated user lacks the required permission.",
+        content: {
+          "application/json": { schema: ref("ApiError") },
+        },
+      },
       NotFound: {
         description: "The requested resource was not found or is not owned by the customer.",
         content: {
@@ -459,6 +570,64 @@ export const swaggerDocument: OpenAPIV3.Document = {
             type: "array",
             items: ref("ValidationIssue"),
           },
+        },
+      },
+      Category: {
+        type: "object",
+        required: ["id", "name", "slug", "description", "imageUrl", "parentId", "isActive", "createdAt", "updatedAt"],
+        properties: {
+          id: { type: "integer", minimum: 1 },
+          name: { type: "string", maxLength: 100 },
+          slug: { type: "string", maxLength: 120 },
+          description: { type: "string", nullable: true, maxLength: 5000 },
+          imageUrl: { type: "string", format: "uri", nullable: true, maxLength: 500 },
+          parentId: { type: "integer", minimum: 1, nullable: true },
+          isActive: { type: "boolean" },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      CategoryList: {
+        type: "object",
+        required: ["data", "pagination"],
+        properties: {
+          data: { type: "array", items: ref("Category") },
+          pagination: {
+            type: "object",
+            required: ["page", "limit", "total", "totalPages"],
+            properties: {
+              page: { type: "integer", minimum: 1 },
+              limit: { type: "integer", minimum: 1 },
+              total: { type: "integer", minimum: 0 },
+              totalPages: { type: "integer", minimum: 0 },
+            },
+          },
+        },
+      },
+      CreateCategoryRequest: {
+        type: "object",
+        required: ["name"],
+        additionalProperties: false,
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 100 },
+          slug: { type: "string", maxLength: 120, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+          description: { type: "string", nullable: true, maxLength: 5000 },
+          imageUrl: { type: "string", format: "uri", nullable: true, maxLength: 500 },
+          parentId: { type: "integer", minimum: 1, nullable: true },
+          isActive: { type: "boolean", default: true },
+        },
+      },
+      UpdateCategoryRequest: {
+        type: "object",
+        minProperties: 1,
+        additionalProperties: false,
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 100 },
+          slug: { type: "string", maxLength: 120, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+          description: { type: "string", nullable: true, maxLength: 5000 },
+          imageUrl: { type: "string", format: "uri", nullable: true, maxLength: 500 },
+          parentId: { type: "integer", minimum: 1, nullable: true },
+          isActive: { type: "boolean" },
         },
       },
       ValidationIssue: {

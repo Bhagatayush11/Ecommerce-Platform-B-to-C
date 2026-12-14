@@ -10,8 +10,10 @@ export const CACHE_KEYS = {
     detail: (productId: string) => `products:detail:${productId}`,
   },
   categories: {
-    list: () => "categories:list",
-    detail: (categoryId: string) => `categories:detail:${categoryId}`,
+    list: (queryHash = "active") => `categories:list:${queryHash}`,
+    detail: (categoryId: number) => `categories:id:${categoryId}`,
+    slug: (slug: string) => `categories:slug:${slug}`,
+    tree: "categories:tree",
   },
   users: {
     profile: (userId: string) => `users:profile:${userId}`,

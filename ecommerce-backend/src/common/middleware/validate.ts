@@ -48,3 +48,24 @@ export function validateParams<T extends object>(
     next();
   };
 }
+
+export function validateQuery<T extends object>(schema: ZodType<T>): RequestHandler {
+  return (
+    req: Request,
+    _res: Response,
+    next: NextFunction,
+  ): void => {
+    const result = schema.safeParse(req.query);
+    if (!result.success) {
+      next(
+        badRequest(
+          VALIDATION_ERROR_MESSAGES.VALIDATION_FAILED,
+          result.error.issues,
+        ),
+      );
+      return;
+    }
+    Object.assign(req.query, result.data);
+    next();
+  };
+}

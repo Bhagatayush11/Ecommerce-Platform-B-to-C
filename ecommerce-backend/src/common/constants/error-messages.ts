@@ -36,6 +36,13 @@ export const PRODUCT_ERROR_MESSAGES = {
 
 export const CATEGORY_ERROR_MESSAGES = {
   NOT_FOUND: "Product category not found.",
+  DUPLICATE_NAME: "A category with this name already exists.",
+  DUPLICATE_SLUG: "A category with this slug already exists.",
+  SELF_PARENT: "A category cannot be its own parent.",
+  CIRCULAR_PARENT: "This parent would create a circular category hierarchy.",
+  HAS_SUBCATEGORIES: "This category cannot be deleted while it has subcategories.",
+  INACTIVE: "This category is inactive.",
+  HAS_PRODUCTS: "This category cannot be deleted while products use it.",
 } as const;
 
 export const CART_ERROR_MESSAGES = {
