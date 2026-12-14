@@ -5,6 +5,7 @@ import {
   UserStatus,
 } from "../../../generated/prisma";
 import { hashIdentifier } from "../../../src/common/utils/hash";
+import { logger } from "../../../src/config/logger";
 import { UserRepository } from "../../../src/modules/users/users.repository";
 import { UserService } from "../../../src/modules/users/users.service";
 import {
@@ -54,6 +55,7 @@ describe("UserService", () => {
 
   it("returns a complete profile with mapped roles and addresses", async () => {
     const user = createUserFixture();
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     const address = createAddressFixture();
     const completeUser = {
       ...user,
@@ -91,14 +93,20 @@ describe("UserService", () => {
         permissions: [{ key: "orders:read" }],
       },
     });
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      { event: "users.profile.fetched", userId: user.id },
+      "Customer profile fetched successfully",
+    );
   });
 
   it("throws not found when a profile does not exist", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     vi.spyOn(repository, "findById").mockResolvedValue(null);
 
     await expect(service.getProfile("missing-user")).rejects.toMatchObject({
       statusCode: 404,
     });
+    expect(info).not.toHaveBeenCalled();
   });
 
   it("derives unique active authorization context", async () => {
@@ -180,6 +188,7 @@ describe("UserService", () => {
 
   it("updates profile data and hashes a changed phone number", async () => {
     const user = createUserFixture();
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     const changedPhone = "+15557654321";
     const updateData: UpdateProfileInput = {
       firstName: "Updated",
@@ -202,10 +211,15 @@ describe("UserService", () => {
       }),
     );
     expect(result.firstName).toBe("Updated");
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      { event: "users.profile.updated", userId: user.id },
+      "Customer profile updated successfully",
+    );
   });
 
   it("updates account status only for an existing user", async () => {
     const user = createUserFixture();
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     vi.spyOn(repository, "findById").mockResolvedValue(user);
     const updateStatus = vi
       .spyOn(repository, "updateStatus")
@@ -215,14 +229,25 @@ describe("UserService", () => {
       service.updateStatus(user.id, UserStatus.INACTIVE),
     ).resolves.toMatchObject({ status: UserStatus.INACTIVE });
     expect(updateStatus).toHaveBeenCalledWith(user.id, UserStatus.INACTIVE);
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      {
+        event: "users.status.updated",
+        userId: user.id,
+        status: UserStatus.INACTIVE,
+      },
+      "Customer account status updated successfully",
+    );
 
+    info.mockClear();
     vi.spyOn(repository, "findById").mockResolvedValue(null);
     await expect(
       service.updateStatus("missing-user", UserStatus.INACTIVE),
     ).rejects.toMatchObject({ statusCode: 404 });
+    expect(info).not.toHaveBeenCalled();
   });
 
   it("lists and retrieves only the requested user's addresses", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     const address = createAddressFixture();
     const findAddresses = vi
       .spyOn(repository, "findAddressesByUserId")
@@ -239,17 +264,38 @@ describe("UserService", () => {
     ).resolves.toEqual(address);
     expect(findAddresses).toHaveBeenCalledWith("user-test-id");
     expect(findAddress).toHaveBeenCalledWith(address.id, "user-test-id");
+    expect(info).toHaveBeenNthCalledWith(
+      1,
+      {
+        event: "users.addresses.fetched",
+        userId: "user-test-id",
+        count: 1,
+      },
+      "Customer addresses fetched successfully",
+    );
+    expect(info).toHaveBeenNthCalledWith(
+      2,
+      {
+        event: "users.address.fetched",
+        userId: "user-test-id",
+        addressId: address.id,
+      },
+      "Customer address fetched successfully",
+    );
   });
 
   it("rejects address access when the address is not owned by the user", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     vi.spyOn(repository, "findAddressById").mockResolvedValue(null);
 
     await expect(
       service.getAddress("other-user-id", "address-id"),
     ).rejects.toMatchObject({ statusCode: 404 });
+    expect(info).not.toHaveBeenCalled();
   });
 
   it("creates addresses for the authenticated user", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     const address = createAddressFixture();
     const input: CreateAddressInput = {
       type: AddressType.HOME,
@@ -272,9 +318,19 @@ describe("UserService", () => {
       service.createAddress("authenticated-user-id", input),
     ).resolves.toMatchObject({ id: address.id, isDefault: true });
     expect(create).toHaveBeenCalledWith("authenticated-user-id", input);
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      {
+        event: "users.address.created",
+        userId: "authenticated-user-id",
+        addressId: address.id,
+        isDefault: true,
+      },
+      "Customer address added successfully",
+    );
   });
 
   it("updates an owned address and rejects missing addresses", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     const address = createAddressFixture();
     const findAddress = vi
       .spyOn(repository, "findAddressById")
@@ -292,16 +348,28 @@ describe("UserService", () => {
     expect(update).toHaveBeenCalledWith(address.id, "user-test-id", {
       city: "Updated City",
     });
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      {
+        event: "users.address.updated",
+        userId: "user-test-id",
+        addressId: address.id,
+        defaultChanged: false,
+      },
+      "Customer address updated successfully",
+    );
 
+    info.mockClear();
     findAddress.mockResolvedValue(null);
     await expect(
       service.updateAddress("other-user-id", address.id, {
         city: "Changed City",
       }),
     ).rejects.toMatchObject({ statusCode: 404 });
+    expect(info).not.toHaveBeenCalled();
   });
 
   it("deletes only an owned address and reports missing records", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     const deleteAddress = vi
       .spyOn(repository, "deleteAddress")
       .mockResolvedValue({ count: 1 });
@@ -309,10 +377,20 @@ describe("UserService", () => {
       service.deleteAddress("user-test-id", "address-id"),
     ).resolves.toBeUndefined();
     expect(deleteAddress).toHaveBeenCalledWith("address-id", "user-test-id");
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      {
+        event: "users.address.deleted",
+        userId: "user-test-id",
+        addressId: "address-id",
+      },
+      "Customer address deleted successfully",
+    );
 
+    info.mockClear();
     deleteAddress.mockResolvedValue({ count: 0 });
     await expect(
       service.deleteAddress("other-user-id", "address-id"),
     ).rejects.toMatchObject({ statusCode: 404 });
+    expect(info).not.toHaveBeenCalled();
   });
 });

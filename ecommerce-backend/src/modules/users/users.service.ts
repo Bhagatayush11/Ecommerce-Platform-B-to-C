@@ -40,7 +40,12 @@ export class UserService {
     if (!user) {
       throw notFoundError(USER_ERROR_MESSAGES.NOT_FOUND);
     }
-    return toUserResponseDTO(user);
+    const profile = toUserResponseDTO(user);
+    logger.info(
+      { event: "users.profile.fetched", userId: user.id },
+      "Customer profile fetched successfully",
+    );
+    return profile;
   }
 
   async getCompleteProfile(id: string): Promise<CompleteUserDTO> {
@@ -49,7 +54,12 @@ export class UserService {
       throw notFoundError(USER_ERROR_MESSAGES.NOT_FOUND);
     }
 
-    return toCompleteUserDTO(user);
+    const profile = toCompleteUserDTO(user);
+    logger.info(
+      { event: "users.profile.fetched", userId: user.id },
+      "Customer profile fetched successfully",
+    );
+    return profile;
   }
 
   async getAuthorizationContext(id: string) {
@@ -105,7 +115,7 @@ export class UserService {
     const updatedUser = await this.users.updateProfile(user.id, updateData);
     logger.info(
       { event: "users.profile.updated", userId: user.id },
-      "Customer profile updated",
+      "Customer profile updated successfully",
     );
     return toUserResponseDTO(updatedUser);
   }
@@ -116,12 +126,32 @@ export class UserService {
       throw notFoundError(USER_ERROR_MESSAGES.NOT_FOUND);
     }
 
-    return toUserResponseDTO(await this.users.updateStatus(id, status));
+    const updatedUser = toUserResponseDTO(
+      await this.users.updateStatus(id, status),
+    );
+    logger.info(
+      {
+        event: "users.status.updated",
+        userId: updatedUser.id,
+        status: updatedUser.status,
+      },
+      "Customer account status updated successfully",
+    );
+    return updatedUser;
   }
 
   async getAddresses(userId: string) {
     const addresses = await this.users.findAddressesByUserId(userId);
-    return addresses.map(toAddressResponseDTO);
+    const result = addresses.map(toAddressResponseDTO);
+    logger.info(
+      {
+        event: "users.addresses.fetched",
+        userId,
+        count: result.length,
+      },
+      "Customer addresses fetched successfully",
+    );
+    return result;
   }
 
   async getAddress(userId: string, addressId: string) {
@@ -129,7 +159,16 @@ export class UserService {
     if (!address) {
       throw notFoundError(ADDRESS_ERROR_MESSAGES.NOT_FOUND);
     }
-    return toAddressResponseDTO(address);
+    const result = toAddressResponseDTO(address);
+    logger.info(
+      {
+        event: "users.address.fetched",
+        userId,
+        addressId: address.id,
+      },
+      "Customer address fetched successfully",
+    );
+    return result;
   }
 
   async createAddress(userId: string, data: CreateAddressInput) {
@@ -141,7 +180,7 @@ export class UserService {
         addressId: address.id,
         isDefault: address.isDefault,
       },
-      "Customer address created",
+      "Customer address added successfully",
     );
     return toAddressResponseDTO(address);
   }
@@ -170,7 +209,7 @@ export class UserService {
         addressId,
         defaultChanged: data.isDefault !== undefined,
       },
-      "Customer address updated",
+      "Customer address updated successfully",
     );
     return toAddressResponseDTO(updatedAddress);
   }
@@ -182,7 +221,7 @@ export class UserService {
     }
     logger.info(
       { event: "users.address.deleted", userId, addressId },
-      "Customer address deleted",
+      "Customer address deleted successfully",
     );
   }
 }
