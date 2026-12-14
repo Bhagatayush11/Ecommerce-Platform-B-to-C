@@ -59,6 +59,12 @@ describe("Swagger documentation", () => {
       response.body.paths["/users/addresses"].post.security,
     ).toEqual([{ bearerAuth: [] }]);
     expect(
+      response.body.paths["/users/me/addresses"].get.deprecated,
+    ).not.toBe(true);
+    expect(
+      response.body.paths["/users/me/addresses/{addressId}"].delete.deprecated,
+    ).not.toBe(true);
+    expect(
       response.body.components.schemas.CreateAddressRequest.properties,
     ).not.toHaveProperty("userId");
   });

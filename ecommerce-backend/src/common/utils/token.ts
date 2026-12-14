@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import jwt, { JsonWebTokenError } from "jsonwebtoken";
 import { AUTH_ERROR_MESSAGES } from "../constants";
 import { unauthorized } from "../errors/http-errors";
-import { authEnvironment } from "../../config/env";
+import { env } from "../../config/env";
 
 const JWT_ISSUER = "ecommerce-backend";
 const JWT_AUDIENCE = "ecommerce-api";
@@ -11,20 +11,20 @@ export function createAccessToken(userId: string) {
   return {
     token: jwt.sign(
       { sub: userId },
-      authEnvironment.JWT_ACCESS_SECRET,
+      env.JWT_ACCESS_SECRET,
       {
-        expiresIn: authEnvironment.JWT_ACCESS_TTL_SECONDS,
+        expiresIn: env.JWT_ACCESS_TTL_SECONDS,
         issuer: JWT_ISSUER,
         audience: JWT_AUDIENCE,
       },
     ),
-    expiresIn: authEnvironment.JWT_ACCESS_TTL_SECONDS,
+    expiresIn: env.JWT_ACCESS_TTL_SECONDS,
   };
 }
 
 export function verifyAccessToken(token: string): { userId: string } {
   try {
-    const payload = jwt.verify(token, authEnvironment.JWT_ACCESS_SECRET, {
+    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, {
       issuer: JWT_ISSUER,
       audience: JWT_AUDIENCE,
     });

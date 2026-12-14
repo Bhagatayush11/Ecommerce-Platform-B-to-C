@@ -1,33 +1,211 @@
-function positiveInteger(
-  name: string,
-  defaultValue: number,
-): number {
-  const rawValue = process.env[name];
-  if (rawValue === undefined || rawValue === "") {
-    return defaultValue;
-  }
+import { config } from "dotenv";
+import { z } from "zod";
 
-  const value = Number(rawValue);
-  if (!Number.isSafeInteger(value) || value <= 0) {
-    throw new Error(`${name} must be a positive integer`);
-  }
+config();
 
-  return value;
+const blankToUndefined = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+
+const optionalText = z.preprocess(
+  blankToUndefined,
+  z.string().trim().min(1, "must not be empty").optional(),
+);
+
+const optionalPassword = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.string().min(1, "must not be empty").optional(),
+);
+
+const optionalPort = z.preprocess(
+  (value) => {
+    const normalized = blankToUndefined(value);
+    return typeof normalized === "string" ? Number(normalized) : normalized;
+  },
+  z.number().int().min(1).max(65535).optional(),
+);
+
+function defaultedPort(defaultValue: number) {
+  return optionalPort.transform((value) => value ?? defaultValue);
 }
 
-const accessSecret = process.env.JWT_ACCESS_SECRET;
-if (!accessSecret || accessSecret.length < 32) {
-  throw new Error("JWT_ACCESS_SECRET must be set and at least 32 characters");
+function defaultedPositiveInteger(defaultValue: number) {
+  return z
+    .preprocess(
+      (value) => {
+        const normalized = blankToUndefined(value);
+        return typeof normalized === "string"
+          ? Number(normalized)
+          : normalized;
+      },
+      z.number().int().positive().optional(),
+    )
+    .transform((value) => value ?? defaultValue);
 }
 
-export const authEnvironment = {
-  JWT_ACCESS_SECRET: accessSecret,
-  JWT_ACCESS_TTL_SECONDS: positiveInteger(
-    "JWT_ACCESS_TTL_SECONDS",
-    900,
-  ),
-  REFRESH_TOKEN_TTL_DAYS: positiveInteger(
-    "REFRESH_TOKEN_TTL_DAYS",
-    30,
-  ),
-};
+function isValidMySqlUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const database = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+    return url.protocol === "mysql:" && Boolean(url.hostname && url.username && database);
+  } catch {
+    return false;
+  }
+}
+
+function hasRedisUrlPassword(value: string): boolean {
+  try {
+    return Boolean(new URL(value).password);
+  } catch {
+    return false;
+  }
+}
+
+const optionalMySqlUrl = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .url("must be a valid MySQL connection URL")
+    .refine(isValidMySqlUrl, "must be a valid MySQL connection URL")
+    .optional(),
+);
+
+const optionalRedisUrl = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .url("must be a valid Redis connection URL")
+    .refine((value) => {
+      try {
+        const url = new URL(value);
+        return (
+          (url.protocol === "redis:" || url.protocol === "rediss:") &&
+          Boolean(url.hostname)
+        );
+      } catch {
+        return false;
+      }
+    }, "must use redis:// or rediss:// and include a host")
+    .optional(),
+);
+
+function databaseIdentity(value: string): string {
+  const url = new URL(value);
+  const database = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+  const port = url.port || "3306";
+  return `${url.hostname.toLowerCase()}:${port}/${database}`;
+}
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .optional(),
+    PORT: defaultedPort(3000),
+
+    MYSQL_ROOT_PASSWORD: optionalPassword,
+    MYSQL_DATABASE: optionalText,
+    MYSQL_USER: optionalText,
+    MYSQL_PASSWORD: optionalPassword,
+    MYSQL_PORT: optionalPort,
+
+    REDIS_PASSWORD: optionalPassword,
+    REDIS_PORT: defaultedPort(6379),
+
+    DATABASE_URL: optionalMySqlUrl,
+    REDIS_URL: optionalRedisUrl,
+
+    JWT_ACCESS_SECRET: z
+      .string()
+      .min(32, "must be at least 32 characters"),
+    JWT_ACCESS_TTL_SECONDS: defaultedPositiveInteger(900),
+    REFRESH_TOKEN_TTL_DAYS: defaultedPositiveInteger(30),
+
+    TEST_DATABASE_URL: optionalMySqlUrl,
+  })
+  .superRefine((data, context) => {
+    if (data.NODE_ENV !== "test" && !data.DATABASE_URL) {
+      context.addIssue({
+        code: "custom",
+        path: ["DATABASE_URL"],
+        message: "is required outside the test environment",
+      });
+    }
+
+    if (data.MYSQL_DATABASE || data.MYSQL_USER) {
+      for (const key of [
+        "MYSQL_ROOT_PASSWORD",
+        "MYSQL_DATABASE",
+        "MYSQL_USER",
+        "MYSQL_PASSWORD",
+      ] as const) {
+        if (!data[key]) {
+          context.addIssue({
+            code: "custom",
+            path: [key],
+            message:
+              "is required when initializing a MySQL Docker database",
+          });
+        }
+      }
+    }
+
+    if (data.REDIS_URL) {
+      if (
+        !data.REDIS_PASSWORD &&
+        !hasRedisUrlPassword(data.REDIS_URL)
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["REDIS_PASSWORD"],
+          message:
+            "is required for the Redis Docker configuration unless the URL includes a password",
+        });
+      }
+    }
+
+    if (
+      data.TEST_DATABASE_URL &&
+      isValidMySqlUrl(data.TEST_DATABASE_URL)
+    ) {
+      const testDatabase = new URL(data.TEST_DATABASE_URL);
+      const database = decodeURIComponent(testDatabase.pathname)
+        .replace(/^\/+/, "")
+        .toLowerCase();
+      if (!database.endsWith("_test") && !database.endsWith("-test")) {
+        context.addIssue({
+          code: "custom",
+          path: ["TEST_DATABASE_URL"],
+          message: "must target a database ending in _test or -test",
+        });
+      }
+      if (
+        data.DATABASE_URL &&
+        isValidMySqlUrl(data.DATABASE_URL) &&
+        databaseIdentity(data.TEST_DATABASE_URL) ===
+          databaseIdentity(data.DATABASE_URL)
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["TEST_DATABASE_URL"],
+          message: "must not point to the main DATABASE_URL database",
+        });
+      }
+    }
+  })
+  .transform((data) => ({
+    ...data,
+    LOG_LEVEL:
+      data.LOG_LEVEL ?? (data.NODE_ENV === "test" ? "silent" : "info"),
+  }));
+
+const parsedEnv = envSchema.safeParse(process.env);
+
+if (!parsedEnv.success) {
+  const issues = parsedEnv.error.issues
+    .map((issue) => `${issue.path.join(".") || "environment"}: ${issue.message}`)
+    .join("\n");
+  throw new Error(`Invalid environment configuration:\n${issues}`);
+}
+
+export const env = parsedEnv.data;

@@ -26,6 +26,7 @@ import {
   ADDRESS_ERROR_MESSAGES,
   USER_ERROR_MESSAGES,
 } from "../../common/constants";
+import { logger } from "../../config/logger";
 
 export class UserService {
   constructor(private readonly users: UserRepository) {}
@@ -101,7 +102,12 @@ export class UserService {
     if (data.phone !== undefined) {
       updateData.phoneHash = data.phone ? hashIdentifier(data.phone) : "";
     }
-    return toUserResponseDTO(await this.users.updateProfile(user.id, updateData));
+    const updatedUser = await this.users.updateProfile(user.id, updateData);
+    logger.info(
+      { event: "users.profile.updated", userId: user.id },
+      "Customer profile updated",
+    );
+    return toUserResponseDTO(updatedUser);
   }
 
   async updateStatus(id: string, status: UserStatus) {
@@ -127,7 +133,17 @@ export class UserService {
   }
 
   async createAddress(userId: string, data: CreateAddressInput) {
-    return toAddressResponseDTO(await this.users.createAddress(userId, data));
+    const address = await this.users.createAddress(userId, data);
+    logger.info(
+      {
+        event: "users.address.created",
+        userId,
+        addressId: address.id,
+        isDefault: address.isDefault,
+      },
+      "Customer address created",
+    );
+    return toAddressResponseDTO(address);
   }
 
   async updateAddress(
@@ -147,6 +163,15 @@ export class UserService {
     if (!updatedAddress) {
       throw notFoundError(ADDRESS_ERROR_MESSAGES.NOT_FOUND);
     }
+    logger.info(
+      {
+        event: "users.address.updated",
+        userId,
+        addressId,
+        defaultChanged: data.isDefault !== undefined,
+      },
+      "Customer address updated",
+    );
     return toAddressResponseDTO(updatedAddress);
   }
 
@@ -155,5 +180,9 @@ export class UserService {
     if (result.count === 0) {
       throw notFoundError(ADDRESS_ERROR_MESSAGES.NOT_FOUND);
     }
+    logger.info(
+      { event: "users.address.deleted", userId, addressId },
+      "Customer address deleted",
+    );
   }
 }

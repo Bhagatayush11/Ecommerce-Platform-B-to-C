@@ -1,22 +1,90 @@
-import "dotenv/config";
+import { env } from "./config/env";
 import { createApp } from "./app";
+import { logger } from "./config/logger";
+import { prisma } from "./config/prisma";
 
-const port = Number(process.env.PORT);
+const port = env.PORT;
+const environment = env.NODE_ENV;
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  logger.fatal(
+    { event: "server.startup.failed" },
+    "PORT must be set to a valid port number",
+  );
   throw new Error("PORT must be set to a valid port number");
 }
 
 const server = createApp().listen(port, () => {
-  console.log(`Ecommerce API listening on http://localhost:${port}`);
+  logger.info(
+    { event: "server.listening", port, environment },
+    "Ecommerce API listening",
+  );
 });
 
 server.on("error", (error: NodeJS.ErrnoException) => {
-  if (error.code === "EADDRINUSE") {
-    console.error(`Port ${port} is already in use.`);
-  } else {
-    console.error("API server failed to start", error);
-  }
-
+  logger.fatal(
+    { event: "server.startup.failed", port, code: error.code, err: error },
+    error.code === "EADDRINUSE"
+      ? "API port is already in use"
+      : "API server failed to start",
+  );
   process.exitCode = 1;
+});
+
+let shuttingDown = false;
+
+function shutdown(signal: string): void {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
+  logger.info(
+    { event: "server.shutdown.started", signal },
+    "Server shutdown started",
+  );
+
+  server.close((error) => {
+    if (error) {
+      logger.error(
+        { event: "server.shutdown.failed", signal, err: error },
+        "HTTP server shutdown failed",
+      );
+      process.exitCode = 1;
+    }
+
+    void prisma
+      .$disconnect()
+      .then(() => {
+        logger.info(
+          { event: "server.shutdown.completed", signal },
+          "Server shutdown completed",
+        );
+      })
+      .catch((disconnectError: unknown) => {
+        logger.error(
+          { event: "server.shutdown.database_disconnect_failed", err: disconnectError },
+          "Database disconnect failed during shutdown",
+        );
+        process.exitCode = 1;
+      });
+  });
+}
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("uncaughtException", (error) => {
+  logger.fatal(
+    { event: "process.uncaught_exception", err: error },
+    "Uncaught exception",
+  );
+  process.exitCode = 1;
+  shutdown("uncaughtException");
+});
+process.on("unhandledRejection", (reason: unknown) => {
+  logger.fatal(
+    { event: "process.unhandled_rejection", err: reason },
+    "Unhandled promise rejection",
+  );
+  process.exitCode = 1;
+  shutdown("unhandledRejection");
 });

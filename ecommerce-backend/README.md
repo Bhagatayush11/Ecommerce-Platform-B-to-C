@@ -28,3 +28,13 @@ Never point `TEST_DATABASE_URL` at a development or production database.
 
 Swagger UI is available at `/api-docs` and the raw OpenAPI document at
 `/api-docs.json` when the backend is running.
+
+Application logs are written to stdout. Development logs are pretty-printed;
+production logs are structured JSON. Set `LOG_LEVEL` to a Pino level (`fatal`,
+`error`, `warn`, `info`, `debug`, or `trace`) to change verbosity.
+
+Environment values are loaded and validated centrally by `src/config/env.ts`.
+`NODE_ENV` defaults to `development`; `PORT`, Redis port, and JWT TTLs default
+to `3000`, `6379`, `900`, and `30` respectively. `DATABASE_URL` is required
+outside tests, while `TEST_DATABASE_URL` is optional and is accepted only for
+an isolated MySQL database ending in `_test` or `-test`.

@@ -56,7 +56,7 @@ export function createUsersRouter(prisma: PrismaClient) {
     controller.deleteAddress,
   );
 
-  // Keep the existing paths working while clients migrate to /addresses.
+  // Support both address URL forms for existing and new clients.
   router.get("/me/addresses", controller.getAddresses);
   router.get(
     "/me/addresses/:addressId",

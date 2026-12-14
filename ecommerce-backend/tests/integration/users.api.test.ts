@@ -161,4 +161,42 @@ describe("Users API", () => {
       ),
     ).toHaveLength(1);
   });
+
+  apiTest("supports address CRUD through the /me compatibility routes", async () => {
+    const session = await createSession();
+    const headers = { Authorization: `Bearer ${session.token}` };
+    const created = await request(session.app)
+      .post("/api/users/me/addresses")
+      .set(headers)
+      .send(addressInput());
+
+    expect(created.status).toBe(201);
+    const addressId = getStringField(created.body, "id");
+
+    const listed = await request(session.app)
+      .get("/api/users/me/addresses")
+      .set(headers);
+    expect(listed.status).toBe(200);
+    expect(
+      listed.body.map((address: unknown) => getStringField(address, "id")),
+    ).toContain(addressId);
+
+    const fetched = await request(session.app)
+      .get(`/api/users/me/addresses/${addressId}`)
+      .set(headers);
+    expect(fetched.status).toBe(200);
+    expect(getStringField(fetched.body, "id")).toBe(addressId);
+
+    const updated = await request(session.app)
+      .patch(`/api/users/me/addresses/${addressId}`)
+      .set(headers)
+      .send({ city: "Updated City" });
+    expect(updated.status).toBe(200);
+    expect(updated.body.city).toBe("Updated City");
+
+    const deleted = await request(session.app)
+      .delete(`/api/users/me/addresses/${addressId}`)
+      .set(headers);
+    expect(deleted.status).toBe(204);
+  });
 });

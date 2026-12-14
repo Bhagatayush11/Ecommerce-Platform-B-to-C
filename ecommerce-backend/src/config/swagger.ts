@@ -157,8 +157,8 @@ const deleteAddressOperation: OpenAPIV3.OperationObject = {
   },
 };
 
-const legacyAddressDescription =
-  "Legacy route retained for compatibility. Prefer the corresponding `/users/addresses` endpoint.";
+const alternateAddressDescription =
+  "Alternate route for the corresponding `/users/addresses` endpoint.";
 
 export const swaggerDocument: OpenAPIV3.Document = {
   openapi: "3.0.3",
@@ -371,35 +371,30 @@ export const swaggerDocument: OpenAPIV3.Document = {
     "/users/me/addresses": {
       get: {
         ...addressListOperation,
-        operationId: "listMyAddressesLegacy",
-        deprecated: true,
-        description: legacyAddressDescription,
+        operationId: "listMyAddressesAlternate",
+        description: alternateAddressDescription,
       },
       post: {
         ...createAddressOperation,
-        operationId: "createMyAddressLegacy",
-        deprecated: true,
-        description: legacyAddressDescription,
+        operationId: "createMyAddressAlternate",
+        description: alternateAddressDescription,
       },
     },
     "/users/me/addresses/{addressId}": {
       get: {
         ...getAddressOperation,
-        operationId: "getMyAddressLegacy",
-        deprecated: true,
-        description: legacyAddressDescription,
+        operationId: "getMyAddressAlternate",
+        description: alternateAddressDescription,
       },
       patch: {
         ...updateAddressOperation,
-        operationId: "updateMyAddressLegacy",
-        deprecated: true,
-        description: legacyAddressDescription,
+        operationId: "updateMyAddressAlternate",
+        description: alternateAddressDescription,
       },
       delete: {
         ...deleteAddressOperation,
-        operationId: "deleteMyAddressLegacy",
-        deprecated: true,
-        description: legacyAddressDescription,
+        operationId: "deleteMyAddressAlternate",
+        description: alternateAddressDescription,
       },
     },
   },

@@ -3,6 +3,7 @@ import { PrismaClient } from "../generated/prisma";
 import { prisma } from "./config/prisma";
 import { errorHandler } from "./common/middleware/error-handler";
 import { notFound } from "./common/middleware/not-found";
+import { requestLogger } from "./common/middleware/request-logger";
 import { setupSwagger } from "./config/swagger";
 import { createApiRouter } from "./routes";
 import { HTTP_STATUS } from "./common/constants";
@@ -11,6 +12,7 @@ export function createApp(database: PrismaClient = prisma) {
   const app = express();
 
   app.disable("x-powered-by");
+  app.use(requestLogger);
   app.use(express.json({ limit: "1mb" }));
 
   app.get("/", (_req, res) => {

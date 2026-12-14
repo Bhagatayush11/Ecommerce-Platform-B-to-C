@@ -3,7 +3,8 @@ import {
   Prisma,
   UserStatus,
 } from "../../../generated/prisma";
-import { authEnvironment } from "../../config/env";
+import { env } from "../../config/env";
+import { logger } from "../../config/logger";
 import {
   conflict,
   unauthorized,
@@ -45,6 +46,10 @@ export class AuthService {
     ]);
 
     if (existingEmail || existingPhone) {
+      logger.warn(
+        { event: "auth.registration.rejected", reason: "duplicate_account" },
+        "Registration rejected",
+      );
       throw conflict(AUTH_ERROR_MESSAGES.EMAIL_OR_PHONE_ALREADY_REGISTERED);
     }
 
@@ -66,12 +71,21 @@ export class AuthService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       ) {
+        logger.warn(
+          { event: "auth.registration.rejected", reason: "duplicate_account" },
+          "Registration rejected",
+        );
         throw conflict(AUTH_ERROR_MESSAGES.EMAIL_OR_PHONE_ALREADY_REGISTERED);
       }
       throw error;
     }
 
-    return this.createSession(user, metadata);
+    const session = await this.createSession(user, metadata);
+    logger.info(
+      { event: "auth.registration.succeeded", userId: user.id },
+      "Customer registered",
+    );
+    return session;
   }
 
   async login(
@@ -88,11 +102,17 @@ export class AuthService {
       user.status !== UserStatus.ACTIVE ||
       !(await verifyPassword(input.password, user.passwordHash))
     ) {
+      logger.warn({ event: "auth.login.failed" }, "Login failed");
       throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_CREDENTIALS);
     }
 
     const { passwordHash: _passwordHash, ...safeUser } = user;
-    return this.createSession(safeUser, metadata);
+    const session = await this.createSession(safeUser, metadata);
+    logger.info(
+      { event: "auth.login.succeeded", userId: safeUser.id },
+      "Customer logged in",
+    );
+    return session;
   }
 
   async refresh(
@@ -147,6 +167,10 @@ export class AuthService {
       throw unauthorized(AUTH_ERROR_MESSAGES.REFRESH_TOKEN_REUSE_DETECTED);
     }
 
+    logger.info(
+      { event: "auth.token_refresh.succeeded", userId: user.id },
+      "Authentication tokens refreshed",
+    );
     return this.sessionResponse(user, accessToken, replacementToken);
   }
 
@@ -158,6 +182,10 @@ export class AuthService {
     }
 
     await this.authRepository.revokeRefreshToken(tokenHash, new Date());
+    logger.info(
+      { event: "auth.logout.succeeded", userId: token.userId },
+      "Customer logged out",
+    );
   }
 
   private async createSession(
@@ -190,7 +218,7 @@ export class AuthService {
       expiresAt:
         new Date(
           now.getTime() +
-            authEnvironment.REFRESH_TOKEN_TTL_DAYS * DAY_IN_MS,
+            env.REFRESH_TOKEN_TTL_DAYS * DAY_IN_MS,
         ),
       userAgent: metadata.userAgent,
       ipAddress: metadata.ipAddress,
