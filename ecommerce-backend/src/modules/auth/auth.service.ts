@@ -9,7 +9,7 @@ import {
   conflict,
   unauthorized,
 } from "../../common/errors/http-errors";
-import { AUTH_ERROR_MESSAGES } from "../../common/constants";
+import { AUTH_ERROR_MESSAGES, ROLES } from "../../common/constants";
 import {
   createAccessToken,
   createRefreshToken,
@@ -29,6 +29,16 @@ import { AuthRequestMetadata } from "./auth.types";
 import { LoginInput, RegisterInput } from "./auth.validation";
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+function getActorLogIdentity(roleNames: readonly string[]) {
+  if (roleNames.includes(ROLES.ADMIN)) {
+    return { role: ROLES.ADMIN, label: "Admin" };
+  }
+  if (roleNames.includes(ROLES.CUSTOMER)) {
+    return { role: ROLES.CUSTOMER, label: "Customer" };
+  }
+  return { role: "USER", label: "User" };
+}
 
 export class AuthService {
   constructor(
@@ -108,9 +118,16 @@ export class AuthService {
 
     const { passwordHash: _passwordHash, ...safeUser } = user;
     const session = await this.createSession(safeUser, metadata);
+    const actor = getActorLogIdentity(
+      user.roles.map(({ role }) => role.name),
+    );
     logger.info(
-      { event: "auth.login.succeeded", userId: safeUser.id },
-      "Customer logged in",
+      {
+        event: "auth.login.succeeded",
+        userId: safeUser.id,
+        actorRole: actor.role,
+      },
+      `${actor.label} logged in`,
     );
     return session;
   }
@@ -167,9 +184,16 @@ export class AuthService {
       throw unauthorized(AUTH_ERROR_MESSAGES.REFRESH_TOKEN_REUSE_DETECTED);
     }
 
+    const actor = getActorLogIdentity(
+      current.user.roles.map(({ role }) => role.name),
+    );
     logger.info(
-      { event: "auth.token_refresh.succeeded", userId: user.id },
-      "Authentication tokens refreshed",
+      {
+        event: "auth.token_refresh.succeeded",
+        userId: user.id,
+        actorRole: actor.role,
+      },
+      `${actor.label} session refreshed`,
     );
     return this.sessionResponse(user, accessToken, replacementToken);
   }
@@ -182,9 +206,16 @@ export class AuthService {
     }
 
     await this.authRepository.revokeRefreshToken(tokenHash, new Date());
+    const actor = getActorLogIdentity(
+      token.user.roles.map(({ role }) => role.name),
+    );
     logger.info(
-      { event: "auth.logout.succeeded", userId: token.userId },
-      "Customer logged out",
+      {
+        event: "auth.logout.succeeded",
+        userId: token.userId,
+        actorRole: actor.role,
+      },
+      `${actor.label} logged out`,
     );
   }
 

@@ -21,6 +21,7 @@ Install dependencies with `npm install`, then run:
 | `npm run prisma:studio` | Open Prisma Studio. |
 | `npx prisma db seed` | Seed the configured database with roles and permissions. |
 | `docker compose up -d mysql redis` | Start local MySQL and Redis containers. |
+| `npm run admin:bootstrap` | Create or promote the configured admin and grant all permissions. |
 
 Use the isolated test database instructions below before running API tests or
 Prisma migration commands. Do not point migration commands at production data.
@@ -41,6 +42,20 @@ matching the configured development `DATABASE_URL`. API tests clean up only
 the users created by those tests.
 
 Never point `TEST_DATABASE_URL` at a development or production database.
+
+## Admin bootstrap
+
+Set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in the ignored local
+`.env` file, then run `npm run admin:bootstrap` against the intended database.
+The password must be at least 8 characters. The script creates the account
+when the email is missing, or assigns the ADMIN role to the matching account
+without changing its password or status. It also ensures the ADMIN role has
+every permission currently in the database. The script logs the outcome and
+user ID only; it never logs the email or password.
+
+Successful login, refresh, and logout messages use the assigned role. If an
+account has both ADMIN and CUSTOMER roles, ADMIN takes precedence. The shared
+login endpoint is `POST /api/auth/login`.
 
 Swagger UI is available at `/api-docs` and the raw OpenAPI document at
 `/api-docs.json` when the backend is running. With the default `PORT=3000`,

@@ -33,7 +33,20 @@ export class AuthRepository {
         type: true,
         expiresAt: true,
         revokedAt: true,
-        user: { select: { status: true } },
+        user: {
+          select: {
+            status: true,
+            roles: {
+              select: {
+                role: {
+                  select: {
+                    name: true,
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
   }

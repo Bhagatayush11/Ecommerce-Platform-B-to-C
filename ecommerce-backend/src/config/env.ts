@@ -17,6 +17,16 @@ const optionalPassword = z.preprocess(
   z.string().min(1, "must not be empty").optional(),
 );
 
+const optionalAdminEmail = z.preprocess(
+  blankToUndefined,
+  z.string().trim().email("must be a valid email address").toLowerCase().optional(),
+);
+
+const optionalAdminPassword = z.preprocess(
+  blankToUndefined,
+  z.string().min(8, "must be at least 8 characters").optional(),
+);
+
 const optionalPort = z.preprocess(
   (value) => {
     const normalized = blankToUndefined(value);
@@ -128,8 +138,25 @@ export const envSchema = z
     REFRESH_TOKEN_TTL_DAYS: defaultedPositiveInteger(30),
 
     TEST_DATABASE_URL: optionalMySqlUrl,
+    BOOTSTRAP_ADMIN_EMAIL: optionalAdminEmail,
+    BOOTSTRAP_ADMIN_PASSWORD: optionalAdminPassword,
   })
   .superRefine((data, context) => {
+    if (
+      Boolean(data.BOOTSTRAP_ADMIN_EMAIL) !==
+      Boolean(data.BOOTSTRAP_ADMIN_PASSWORD)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: [
+          data.BOOTSTRAP_ADMIN_EMAIL
+            ? "BOOTSTRAP_ADMIN_PASSWORD"
+            : "BOOTSTRAP_ADMIN_EMAIL",
+        ],
+        message: "must be configured together for admin bootstrap",
+      });
+    }
+
     if (data.NODE_ENV !== "test" && !data.DATABASE_URL) {
       context.addIssue({
         code: "custom",

@@ -4,6 +4,7 @@ import {
   UserResponseDTO,
 } from "../../src/modules/users/users.dto";
 import { UserForAuth } from "../../src/modules/users/user.select";
+import { ROLES } from "../../src/common/constants";
 
 const fixtureDate = new Date("2025-01-01T00:00:00.000Z");
 
@@ -32,6 +33,7 @@ export function createAuthUserFixture(
   return {
     ...createUserFixture(),
     passwordHash: "stored-password-hash",
+    roles: [{ role: { name: ROLES.CUSTOMER } }],
     ...overrides,
   };
 }

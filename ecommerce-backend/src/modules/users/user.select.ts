@@ -17,6 +17,15 @@ export const userSafeSelect = {
 export const userAuthSelect = {
   ...userSafeSelect,
   passwordHash: true,
+  roles: {
+    select: {
+      role: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  },
 } satisfies Prisma.UserSelect;
 
 export type UserForAuth = Prisma.UserGetPayload<{

@@ -132,6 +132,39 @@ describe("environment configuration", () => {
     ).toBe(false);
   });
 
+  it("accepts paired admin bootstrap credentials and normalizes the email", () => {
+    const eightCharacterPassword = envSchema.safeParse({
+      ...testEnvironment,
+      BOOTSTRAP_ADMIN_EMAIL: "admin@example.test",
+      BOOTSTRAP_ADMIN_PASSWORD: "12345678",
+    });
+    expect(eightCharacterPassword.success).toBe(true);
+
+    const parsed = envSchema.parse({
+      ...testEnvironment,
+      BOOTSTRAP_ADMIN_EMAIL: "  ADMIN@example.test ",
+      BOOTSTRAP_ADMIN_PASSWORD: "a-strong-admin-password",
+    });
+
+    expect(parsed.BOOTSTRAP_ADMIN_EMAIL).toBe("admin@example.test");
+    expect(parsed.BOOTSTRAP_ADMIN_PASSWORD).toBe(
+      "a-strong-admin-password",
+    );
+    expect(
+      envSchema.safeParse({
+        ...testEnvironment,
+        BOOTSTRAP_ADMIN_EMAIL: "admin@example.test",
+      }).success,
+    ).toBe(false);
+    expect(
+      envSchema.safeParse({
+        ...testEnvironment,
+        BOOTSTRAP_ADMIN_EMAIL: "admin@example.test",
+        BOOTSTRAP_ADMIN_PASSWORD: "1234567",
+      }).success,
+    ).toBe(false);
+  });
+
   it("requires a Redis password when a Redis URL is configured", () => {
     expect(envSchema.safeParse(testEnvironment).success).toBe(true);
     expect(

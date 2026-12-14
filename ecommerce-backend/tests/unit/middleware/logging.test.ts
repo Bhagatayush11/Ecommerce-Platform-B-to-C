@@ -88,6 +88,8 @@ describe("centralized Pino logging", () => {
     testLogger.info(
       {
         password: "top-secret",
+        BOOTSTRAP_ADMIN_EMAIL: "bootstrap-admin@example.test",
+        BOOTSTRAP_ADMIN_PASSWORD: "bootstrap-admin-secret",
         account: {
           refreshToken: "refresh-secret",
           profile: { email: "private@example.test" },
@@ -115,6 +117,8 @@ describe("centralized Pino logging", () => {
     const output = capture.records().map((record) => JSON.stringify(record)).join("\n");
     for (const secret of [
       "top-secret",
+      "bootstrap-admin@example.test",
+      "bootstrap-admin-secret",
       "refresh-secret",
       "private@example.test",
       "session-secret",

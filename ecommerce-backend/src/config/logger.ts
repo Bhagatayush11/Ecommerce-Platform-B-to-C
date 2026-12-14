@@ -21,6 +21,8 @@ const sensitiveProperties = [
   "secret",
   "JWT_ACCESS_SECRET",
   "JWT_REFRESH_SECRET",
+  "BOOTSTRAP_ADMIN_EMAIL",
+  "BOOTSTRAP_ADMIN_PASSWORD",
   "jwt",
   "authorization",
   "cookie",

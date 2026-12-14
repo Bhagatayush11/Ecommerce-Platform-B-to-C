@@ -9,6 +9,8 @@ import {
   hashPassword,
   verifyPassword,
 } from "../../../src/common/utils/hash";
+import { ROLES } from "../../../src/common/constants";
+import { logger } from "../../../src/config/logger";
 import {
   createAccessToken,
   createRefreshToken,
@@ -64,6 +66,7 @@ function refreshRecord(overrides: {
   revokedAt?: Date | null;
   expiresAt?: Date;
   status?: UserStatus;
+  roles?: string[];
 } = {}) {
   return {
     id: "refresh-record-id",
@@ -71,7 +74,12 @@ function refreshRecord(overrides: {
     type: AuthTokenType.REFRESH_TOKEN,
     expiresAt: overrides.expiresAt ?? new Date(Date.now() + 60_000),
     revokedAt: overrides.revokedAt ?? null,
-    user: { status: overrides.status ?? UserStatus.ACTIVE },
+    user: {
+      status: overrides.status ?? UserStatus.ACTIVE,
+      roles: (overrides.roles ?? [ROLES.CUSTOMER]).map((name) => ({
+        role: { name },
+      })),
+    },
   };
 }
 
@@ -138,6 +146,7 @@ describe("AuthService", () => {
   });
 
   it("authenticates with the supplied email or phone identifier", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     const authUser = createAuthUserFixture();
     vi.spyOn(users, "findForAuth").mockResolvedValue(authUser);
     vi.spyOn(authRepository, "createRefreshToken").mockResolvedValue({
@@ -167,9 +176,59 @@ describe("AuthService", () => {
     );
     expect(emailSession.user.id).toBe(authUser.id);
     expect(phoneSession.user.id).toBe(authUser.id);
+    expect(info).toHaveBeenNthCalledWith(
+      1,
+      {
+        event: "auth.login.succeeded",
+        userId: authUser.id,
+        actorRole: ROLES.CUSTOMER,
+      },
+      "Customer logged in",
+    );
+    expect(info).toHaveBeenNthCalledWith(
+      2,
+      {
+        event: "auth.login.succeeded",
+        userId: authUser.id,
+        actorRole: ROLES.CUSTOMER,
+      },
+      "Customer logged in",
+    );
+  });
+
+  it("logs admins as admins, including accounts with both roles", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+    const authUser = createAuthUserFixture({
+      roles: [
+        { role: { name: ROLES.CUSTOMER } },
+        { role: { name: ROLES.ADMIN } },
+      ],
+    });
+    vi.spyOn(users, "findForAuth").mockResolvedValue(authUser);
+    vi.spyOn(authRepository, "createRefreshToken").mockResolvedValue({
+      id: "refresh-record-id",
+      userId: authUser.id,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+    await service.login(
+      { email: authUser.email, password: "correct-password" },
+      metadata,
+    );
+
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      {
+        event: "auth.login.succeeded",
+        userId: authUser.id,
+        actorRole: ROLES.ADMIN,
+      },
+      "Admin logged in",
+    );
   });
 
   it("rejects invalid passwords and inactive accounts", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+    vi.spyOn(logger, "warn").mockImplementation(() => {});
     const authUser = createAuthUserFixture();
     vi.spyOn(users, "findForAuth").mockResolvedValue(authUser);
     vi.mocked(verifyPassword).mockResolvedValue(false);
@@ -180,6 +239,7 @@ describe("AuthService", () => {
         metadata,
       ),
     ).rejects.toMatchObject({ statusCode: 401 });
+    expect(info).not.toHaveBeenCalled();
 
     vi.mocked(verifyPassword).mockResolvedValue(true);
     vi.spyOn(users, "findForAuth").mockResolvedValue(
@@ -195,6 +255,7 @@ describe("AuthService", () => {
   });
 
   it("rotates a valid refresh token atomically", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     const user = createUserFixture();
     vi.spyOn(authRepository, "findRefreshToken").mockResolvedValue(
       refreshRecord(),
@@ -217,6 +278,14 @@ describe("AuthService", () => {
     );
     expect(result.refreshToken).toBe("refresh-token");
     expect(result.accessToken).toBe("access-token");
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      {
+        event: "auth.token_refresh.succeeded",
+        userId: user.id,
+        actorRole: ROLES.CUSTOMER,
+      },
+      "Customer session refreshed",
+    );
   });
 
   it("revokes all sessions when a refresh token is reused", async () => {
@@ -234,6 +303,7 @@ describe("AuthService", () => {
   });
 
   it("revokes a refresh token on logout", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     vi.spyOn(authRepository, "findRefreshToken").mockResolvedValue(
       refreshRecord(),
     );
@@ -245,6 +315,35 @@ describe("AuthService", () => {
     expect(revoke).toHaveBeenCalledWith(
       "hashed-token:refresh-token",
       expect.any(Date),
+    );
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      {
+        event: "auth.logout.succeeded",
+        userId: "user-test-id",
+        actorRole: ROLES.CUSTOMER,
+      },
+      "Customer logged out",
+    );
+  });
+
+  it("logs administrator logout with the administrator role", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+    vi.spyOn(authRepository, "findRefreshToken").mockResolvedValue(
+      refreshRecord({ roles: [ROLES.ADMIN] }),
+    );
+    vi.spyOn(authRepository, "revokeRefreshToken").mockResolvedValue({
+      count: 1,
+    });
+
+    await service.logout("refresh-token");
+
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      {
+        event: "auth.logout.succeeded",
+        userId: "user-test-id",
+        actorRole: ROLES.ADMIN,
+      },
+      "Admin logged out",
     );
   });
 });
