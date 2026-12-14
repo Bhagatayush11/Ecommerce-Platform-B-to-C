@@ -4,10 +4,26 @@
 
 Install dependencies with `npm install`, then run:
 
-- `npm test` for the Auth and Users unit and API suites.
-- `npm run test:watch` while developing.
-- `npm run test:coverage` for a V8 coverage report.
-- `npm run typecheck:test` to typecheck the source and tests.
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the development server with watch mode. |
+| `npm run build` | Compile the production build. |
+| `npm start` | Start the compiled server. |
+| `npm test` | Run unit and API tests. |
+| `npm run test:watch` | Run Vitest in watch mode. |
+| `npm run test:coverage` | Generate a V8 coverage report. |
+| `npm run typecheck:test` | Typecheck source and tests. |
+| `npm run prisma:generate` | Generate the Prisma client. |
+| `npm run prisma:format` | Format the Prisma schema. |
+| `npm run prisma:validate` | Validate the Prisma schema. |
+| `npm run prisma:migrate` | Create/apply a development migration. |
+| `npm run prisma:deploy` | Apply existing migrations to `DATABASE_URL`. |
+| `npm run prisma:studio` | Open Prisma Studio. |
+| `npx prisma db seed` | Seed the configured database with roles and permissions. |
+| `docker compose up -d mysql redis` | Start local MySQL and Redis containers. |
+
+Use the isolated test database instructions below before running API tests or
+Prisma migration commands. Do not point migration commands at production data.
 
 Auth and Users service unit tests use mocked repositories and do not connect to
 MySQL. Supertest API tests use the real Express app and run only when
@@ -27,14 +43,24 @@ the users created by those tests.
 Never point `TEST_DATABASE_URL` at a development or production database.
 
 Swagger UI is available at `/api-docs` and the raw OpenAPI document at
-`/api-docs.json` when the backend is running.
+`/api-docs.json` when the backend is running. With the default `PORT=3000`,
+these are `http://localhost:3000/api-docs` and
+`http://localhost:3000/api-docs.json`; the health endpoint is
+`http://localhost:3000/health`.
 
 Application logs are written to stdout. Development logs are pretty-printed;
-production logs are structured JSON. Set `LOG_LEVEL` to a Pino level (`fatal`,
-`error`, `warn`, `info`, `debug`, or `trace`) to change verbosity.
+production logs are structured JSON. Set `LOG_LEVEL` to `fatal`, `error`,
+`warn`, `info`, `debug`, `trace`, or `silent` to change verbosity. By default,
+the level is `info` outside tests and `silent` in tests when `LOG_LEVEL` is
+unset; an explicit value in `.env` overrides that default.
 
 Environment values are loaded and validated centrally by `src/config/env.ts`.
 `NODE_ENV` defaults to `development`; `PORT`, Redis port, and JWT TTLs default
 to `3000`, `6379`, `900`, and `30` respectively. `DATABASE_URL` is required
 outside tests, while `TEST_DATABASE_URL` is optional and is accepted only for
 an isolated MySQL database ending in `_test` or `-test`.
+
+The complete variable list and host-machine connection URL formats are in
+[`.env.example`](./.env.example). Commands and fixed routes are documented
+here rather than exposed as environment variables because they are not runtime
+configuration.
