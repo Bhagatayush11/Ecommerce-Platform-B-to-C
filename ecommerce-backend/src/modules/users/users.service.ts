@@ -27,6 +27,8 @@ import {
   USER_ERROR_MESSAGES,
 } from "../../common/constants";
 import { logger } from "../../config/logger";
+import { CACHE_KEYS } from "../../common/constants/cache";
+import { invalidateCacheKeys } from "../../common/utils/cache";
 
 export class UserService {
   constructor(private readonly users: UserRepository) {}
@@ -113,6 +115,7 @@ export class UserService {
       updateData.phoneHash = data.phone ? hashIdentifier(data.phone) : "";
     }
     const updatedUser = await this.users.updateProfile(user.id, updateData);
+    await invalidateCacheKeys(CACHE_KEYS.users.profile(user.id));
     logger.info(
       { event: "users.profile.updated", userId: user.id },
       "Customer profile updated successfully",
@@ -129,6 +132,7 @@ export class UserService {
     const updatedUser = toUserResponseDTO(
       await this.users.updateStatus(id, status),
     );
+    await invalidateCacheKeys(CACHE_KEYS.users.profile(id));
     logger.info(
       {
         event: "users.status.updated",
@@ -173,6 +177,7 @@ export class UserService {
 
   async createAddress(userId: string, data: CreateAddressInput) {
     const address = await this.users.createAddress(userId, data);
+    await invalidateCacheKeys(CACHE_KEYS.users.profile(userId));
     logger.info(
       {
         event: "users.address.created",
@@ -202,6 +207,7 @@ export class UserService {
     if (!updatedAddress) {
       throw notFoundError(ADDRESS_ERROR_MESSAGES.NOT_FOUND);
     }
+    await invalidateCacheKeys(CACHE_KEYS.users.profile(userId));
     logger.info(
       {
         event: "users.address.updated",
@@ -219,6 +225,7 @@ export class UserService {
     if (result.count === 0) {
       throw notFoundError(ADDRESS_ERROR_MESSAGES.NOT_FOUND);
     }
+    await invalidateCacheKeys(CACHE_KEYS.users.profile(userId));
     logger.info(
       { event: "users.address.deleted", userId, addressId },
       "Customer address deleted successfully",

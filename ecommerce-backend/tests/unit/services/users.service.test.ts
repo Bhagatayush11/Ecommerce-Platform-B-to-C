@@ -5,6 +5,7 @@ import {
   UserStatus,
 } from "../../../generated/prisma";
 import { hashIdentifier } from "../../../src/common/utils/hash";
+import { CACHE_KEYS } from "../../../src/common/constants/cache";
 import { logger } from "../../../src/config/logger";
 import { UserRepository } from "../../../src/modules/users/users.repository";
 import { UserService } from "../../../src/modules/users/users.service";
@@ -21,12 +22,16 @@ import {
 const prisma = new PrismaClient({
   datasourceUrl: "mysql://test:test@127.0.0.1:3306/ecommerce_test",
 });
+const invalidateCacheKeys = vi.hoisted(() => vi.fn());
+vi.mock("../../../src/common/utils/cache", () => ({ invalidateCacheKeys }));
+
 const repository = new UserRepository(prisma);
 const service = new UserService(repository);
 
 describe("UserService", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    invalidateCacheKeys.mockClear();
   });
 
   afterAll(async () => {
@@ -211,6 +216,9 @@ describe("UserService", () => {
       }),
     );
     expect(result.firstName).toBe("Updated");
+    expect(invalidateCacheKeys).toHaveBeenCalledWith(
+      CACHE_KEYS.users.profile(user.id),
+    );
     expect(info).toHaveBeenCalledExactlyOnceWith(
       { event: "users.profile.updated", userId: user.id },
       "Customer profile updated successfully",
@@ -344,6 +352,9 @@ describe("UserService", () => {
         city: "Updated City",
       }),
     ).resolves.toMatchObject({ city: "Updated City" });
+    expect(invalidateCacheKeys).toHaveBeenCalledWith(
+      CACHE_KEYS.users.profile("user-test-id"),
+    );
     expect(findAddress).toHaveBeenCalledWith(address.id, "user-test-id");
     expect(update).toHaveBeenCalledWith(address.id, "user-test-id", {
       city: "Updated City",

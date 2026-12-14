@@ -68,14 +68,6 @@ function isValidMySqlUrl(value: string): boolean {
   }
 }
 
-function hasRedisUrlPassword(value: string): boolean {
-  try {
-    return Boolean(new URL(value).password);
-  } catch {
-    return false;
-  }
-}
-
 const optionalMySqlUrl = z.preprocess(
   blankToUndefined,
   z
@@ -180,20 +172,6 @@ export const envSchema = z
               "is required when initializing a MySQL Docker database",
           });
         }
-      }
-    }
-
-    if (data.REDIS_URL) {
-      if (
-        !data.REDIS_PASSWORD &&
-        !hasRedisUrlPassword(data.REDIS_URL)
-      ) {
-        context.addIssue({
-          code: "custom",
-          path: ["REDIS_PASSWORD"],
-          message:
-            "is required for the Redis Docker configuration unless the URL includes a password",
-        });
       }
     }
 

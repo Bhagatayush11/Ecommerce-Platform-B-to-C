@@ -165,14 +165,14 @@ describe("environment configuration", () => {
     ).toBe(false);
   });
 
-  it("requires a Redis password when a Redis URL is configured", () => {
+  it("supports password-protected and passwordless Redis URLs", () => {
     expect(envSchema.safeParse(testEnvironment).success).toBe(true);
     expect(
       envSchema.safeParse({
         ...testEnvironment,
         REDIS_URL: "redis://localhost:6379",
       }).success,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       envSchema.safeParse({
         ...testEnvironment,
