@@ -1,5 +1,10 @@
 import { NextFunction, Request, Response } from "express";
-import { PERMISSIONS, HTTP_STATUS, ROLES } from "../../common/constants";
+import {
+  CATEGORY_SUCCESS_MESSAGES,
+  HTTP_STATUS,
+  PERMISSIONS,
+  ROLES,
+} from "../../common/constants";
 import { CategoryService } from "./categories.service";
 import type {
   CreateCategoryInput,
@@ -92,7 +97,11 @@ export class CategoryController {
     try {
       const { id } = req.params as unknown as CategoryParams;
       await this.categories.delete(id, this.getAdminUserId(req));
-      res.status(HTTP_STATUS.NO_CONTENT).send();
+      res.status(HTTP_STATUS.OK).json({
+        success: true,
+        message: CATEGORY_SUCCESS_MESSAGES.DELETED,
+        data: null,
+      });
     } catch (error) {
       next(error);
     }

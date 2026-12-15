@@ -106,6 +106,25 @@ const optionalRedisUrl = z.preprocess(
     .optional(),
 );
 
+const optionalElasticsearchUrl = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .url("must be a valid Elasticsearch connection URL")
+    .refine((value) => {
+      try {
+        const url = new URL(value);
+        return (
+          (url.protocol === "http:" || url.protocol === "https:") &&
+          Boolean(url.hostname)
+        );
+      } catch {
+        return false;
+      }
+    }, "must use http:// or https:// and include a host")
+    .optional(),
+);
+
 function databaseIdentity(value: string): string {
   const url = new URL(value);
   const database = decodeURIComponent(url.pathname).replace(/^\/+/, "");
@@ -134,6 +153,7 @@ export const envSchema = z
 
     DATABASE_URL: optionalMySqlUrl,
     REDIS_URL: optionalRedisUrl,
+    ELASTICSEARCH_URL: optionalElasticsearchUrl,
 
     JWT_ACCESS_SECRET: z
       .string()

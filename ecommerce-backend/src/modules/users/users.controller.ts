@@ -13,6 +13,7 @@ import {
 import {
   ADDRESS_ERROR_MESSAGES,
   AUTH_ERROR_MESSAGES,
+  ADDRESS_SUCCESS_MESSAGES,
   HTTP_STATUS,
 } from "../../common/constants";
 
@@ -138,7 +139,11 @@ export class UserController {
         this.getUserId(req),
         this.getAddressId(req),
       );
-      res.status(HTTP_STATUS.NO_CONTENT).send();
+      res.status(HTTP_STATUS.OK).json({
+        success: true,
+        message: ADDRESS_SUCCESS_MESSAGES.DELETED,
+        data: null,
+      });
     } catch (error) {
       this.handleError(error, next);
     }

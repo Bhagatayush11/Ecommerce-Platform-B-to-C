@@ -103,6 +103,15 @@ describe("Swagger documentation", () => {
     expect(
       response.body.paths["/users/addresses"].post.security,
     ).toEqual([{ bearerAuth: [] }]);
+    const addressDelete =
+      response.body.paths["/users/addresses/{addressId}"].delete;
+    const categoryDelete = response.body.paths["/categories/{id}"].delete;
+    expect(addressDelete.responses["200"].content["application/json"].schema)
+      .toEqual({ $ref: "#/components/schemas/DeleteConfirmation" });
+    expect(addressDelete.responses).not.toHaveProperty("204");
+    expect(categoryDelete.responses["200"].content["application/json"].schema)
+      .toEqual({ $ref: "#/components/schemas/DeleteConfirmation" });
+    expect(categoryDelete.responses).not.toHaveProperty("204");
     expect(
       response.body.components.schemas.CreateAddressRequest.properties,
     ).not.toHaveProperty("userId");

@@ -197,6 +197,23 @@ describe("Users API", () => {
     const deleted = await request(session.app)
       .delete(`/api/users/me/addresses/${addressId}`)
       .set(headers);
-    expect(deleted.status).toBe(204);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toEqual({
+      success: true,
+      message: "Address deleted successfully",
+      data: null,
+    });
+  });
+
+  apiTest("returns 401 unauthenticated and 404 for a missing address delete", async () => {
+    const session = await createSession();
+    const path = "/api/users/addresses/missing-address-id";
+    const unauthenticated = await request(session.app).delete(path);
+    const missing = await request(session.app)
+      .delete(path)
+      .set("Authorization", `Bearer ${session.token}`);
+
+    expect(unauthenticated.status).toBe(401);
+    expect(missing.status).toBe(404);
   });
 });

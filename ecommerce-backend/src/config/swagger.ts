@@ -159,7 +159,12 @@ const deleteAddressOperation: OpenAPIV3.OperationObject = {
   security: bearerSecurity,
   parameters: [addressIdParameterRef],
   responses: {
-    "204": { description: "Address deleted." },
+    "200": {
+      description: "Address deleted.",
+      content: {
+        "application/json": { schema: ref("DeleteConfirmation") },
+      },
+    },
     "400": responseRef("BadRequest"),
     "401": responseRef("Unauthorized"),
     "404": responseRef("NotFound"),
@@ -409,7 +414,12 @@ export const swaggerDocument: OpenAPIV3.Document = {
         security: bearerSecurity,
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
         responses: {
-          "204": { description: "Category deleted." },
+          "200": {
+            description: "Category deleted.",
+            content: {
+              "application/json": { schema: ref("DeleteConfirmation") },
+            },
+          },
           "400": responseRef("BadRequest"),
           "401": responseRef("Unauthorized"),
           "403": responseRef("Forbidden"),
@@ -626,6 +636,15 @@ export const swaggerDocument: OpenAPIV3.Document = {
             type: "array",
             items: ref("ValidationIssue"),
           },
+        },
+      },
+      DeleteConfirmation: {
+        type: "object",
+        required: ["success", "message", "data"],
+        properties: {
+          success: { type: "boolean", enum: [true] },
+          message: { type: "string" },
+          data: { type: "string", nullable: true, enum: [null] },
         },
       },
       Category: {

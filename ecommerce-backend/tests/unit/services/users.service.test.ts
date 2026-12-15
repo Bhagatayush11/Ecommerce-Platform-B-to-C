@@ -403,5 +403,11 @@ describe("UserService", () => {
       service.deleteAddress("other-user-id", "address-id"),
     ).rejects.toMatchObject({ statusCode: 404 });
     expect(info).not.toHaveBeenCalled();
+
+    deleteAddress.mockRejectedValue(new Error("Database unavailable"));
+    await expect(
+      service.deleteAddress("user-test-id", "address-id"),
+    ).rejects.toThrow("Database unavailable");
+    expect(info).not.toHaveBeenCalled();
   });
 });

@@ -3,12 +3,17 @@ import { createApp } from "./app";
 import { logger } from "./config/logger";
 import { prisma } from "./config/prisma";
 import { connectRedis, disconnectRedis } from "./config/redis";
+import {
+  closeElasticsearchClient,
+  verifyElasticsearchConnection,
+} from "./config/elasticsearch";
 import { APP_CONSTANTS } from "./common/constants";
 
 const port = env.PORT;
 const environment = env.NODE_ENV;
 
 void connectRedis();
+void verifyElasticsearchConnection();
 
 if (
   !Number.isInteger(port) ||
@@ -60,7 +65,11 @@ function shutdown(signal: string): void {
       process.exitCode = 1;
     }
 
-    void Promise.all([prisma.$disconnect(), disconnectRedis()])
+    void Promise.all([
+      prisma.$disconnect(),
+      disconnectRedis(),
+      closeElasticsearchClient(),
+    ])
       .then(() => {
         logger.info(
           { event: "server.shutdown.completed", signal },
@@ -70,7 +79,7 @@ function shutdown(signal: string): void {
       .catch((disconnectError: unknown) => {
         logger.error(
           { event: "server.shutdown.disconnect_failed", err: disconnectError },
-          "Database or Redis disconnect failed during shutdown",
+          "Infrastructure disconnect failed during shutdown",
         );
         process.exitCode = 1;
       });

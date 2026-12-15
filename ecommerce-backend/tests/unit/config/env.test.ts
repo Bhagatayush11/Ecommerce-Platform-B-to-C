@@ -22,6 +22,7 @@ describe("environment configuration", () => {
     expect(defaults.LOG_LEVEL).toBe("silent");
     expect(defaults.LOG_FILE_ENABLED).toBe(false);
     expect(defaults.LOG_FILE_PATH).toBe("logs/app.log");
+    expect(defaults.ELASTICSEARCH_URL).toBeUndefined();
 
     const parsed = envSchema.parse({
       ...developmentEnvironment,
@@ -209,5 +210,32 @@ describe("environment configuration", () => {
         REDIS_PASSWORD: "redis-password",
       }).success,
     ).toBe(true);
+  });
+
+  it("accepts only HTTP or HTTPS Elasticsearch URLs", () => {
+    expect(
+      envSchema.parse({
+        ...testEnvironment,
+        ELASTICSEARCH_URL: "http://localhost:9200",
+      }).ELASTICSEARCH_URL,
+    ).toBe("http://localhost:9200");
+    expect(
+      envSchema.parse({
+        ...testEnvironment,
+        ELASTICSEARCH_URL: "https://search.example.test",
+      }).ELASTICSEARCH_URL,
+    ).toBe("https://search.example.test");
+    expect(
+      envSchema.safeParse({
+        ...testEnvironment,
+        ELASTICSEARCH_URL: "ftp://localhost:9200",
+      }).success,
+    ).toBe(false);
+    expect(
+      envSchema.safeParse({
+        ...testEnvironment,
+        ELASTICSEARCH_URL: "not-a-url",
+      }).success,
+    ).toBe(false);
   });
 });

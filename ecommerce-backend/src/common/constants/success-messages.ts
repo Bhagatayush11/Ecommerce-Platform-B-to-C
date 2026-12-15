@@ -14,7 +14,7 @@ export const USER_SUCCESS_MESSAGES = {
 
 export const ADDRESS_SUCCESS_MESSAGES = {
   CREATED: "Address added successfully.",
-  DELETED: "Address deleted successfully.",
+  DELETED: "Address deleted successfully",
   LIST_RETRIEVED: "Addresses retrieved successfully.",
   RETRIEVED: "Address retrieved successfully.",
   UPDATED: "Address updated successfully.",
