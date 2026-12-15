@@ -17,6 +17,16 @@ const optionalPassword = z.preprocess(
   z.string().min(1, "must not be empty").optional(),
 );
 
+const optionalBoolean = z.preprocess(
+  blankToUndefined,
+  z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+);
+
+const optionalLogFilePath = z.preprocess(
+  blankToUndefined,
+  z.string().trim().min(1).max(255).optional(),
+);
+
 const optionalAdminEmail = z.preprocess(
   blankToUndefined,
   z.string().trim().email("must be a valid email address").toLowerCase().optional(),
@@ -109,6 +119,8 @@ export const envSchema = z
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .optional(),
+    LOG_FILE_ENABLED: optionalBoolean,
+    LOG_FILE_PATH: optionalLogFilePath,
     PORT: defaultedPort(3000),
 
     MYSQL_ROOT_PASSWORD: optionalPassword,
@@ -134,6 +146,17 @@ export const envSchema = z
     BOOTSTRAP_ADMIN_PASSWORD: optionalAdminPassword,
   })
   .superRefine((data, context) => {
+    if (
+      data.LOG_FILE_PATH &&
+      !/^logs[\\/][^\\/]+\.log$/i.test(data.LOG_FILE_PATH)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["LOG_FILE_PATH"],
+        message: "must be a .log file directly inside the root logs directory",
+      });
+    }
+
     if (
       Boolean(data.BOOTSTRAP_ADMIN_EMAIL) !==
       Boolean(data.BOOTSTRAP_ADMIN_PASSWORD)
@@ -208,6 +231,8 @@ export const envSchema = z
     ...data,
     LOG_LEVEL:
       data.LOG_LEVEL ?? (data.NODE_ENV === "test" ? "silent" : "info"),
+    LOG_FILE_ENABLED: data.LOG_FILE_ENABLED ?? data.NODE_ENV !== "test",
+    LOG_FILE_PATH: data.LOG_FILE_PATH ?? "logs/app.log",
   }));
 
 const parsedEnv = envSchema.safeParse(process.env);

@@ -96,6 +96,7 @@ export const SHIPPING_ERROR_MESSAGES = {
 export const ADMIN_ERROR_MESSAGES = {
   OPERATION_NOT_ALLOWED: "This administrative action is not allowed.",
   RESOURCE_NOT_FOUND: "The requested administrative resource was not found.",
+  ACCOUNT_ALREADY_EXISTS: "An account with this email or phone already exists.",
 } as const;
 
 export const VALIDATION_ERROR_MESSAGES = {

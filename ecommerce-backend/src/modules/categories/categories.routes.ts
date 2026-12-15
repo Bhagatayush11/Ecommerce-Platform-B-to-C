@@ -1,7 +1,7 @@
 import { NextFunction, Request, RequestHandler, Response, Router } from "express";
 import { PrismaClient } from "../../../generated/prisma";
-import { PERMISSIONS } from "../../common/constants";
-import { authorize } from "../../common/middleware/authorize";
+import { PERMISSIONS, ROLES } from "../../common/constants";
+import { authorize, authorizeRole } from "../../common/middleware/authorize";
 import {
   validateBody,
   validateParams,
@@ -53,6 +53,7 @@ export function createCategoriesRouter(prisma: PrismaClient) {
     createAuthenticateMiddleware((userId) =>
       users.getAuthorizationContext(userId),
     ),
+    authorizeRole(ROLES.ADMIN),
     authorize(PERMISSIONS.CATEGORIES_MANAGE),
     validateBody(createCategorySchema),
     controller.create,
@@ -80,6 +81,7 @@ export function createCategoriesRouter(prisma: PrismaClient) {
     createAuthenticateMiddleware((userId) =>
       users.getAuthorizationContext(userId),
     ),
+    authorizeRole(ROLES.ADMIN),
     authorize(PERMISSIONS.CATEGORIES_MANAGE),
     validateParams(categoryParamsSchema),
     validateBody(updateCategorySchema),
@@ -90,6 +92,7 @@ export function createCategoriesRouter(prisma: PrismaClient) {
     createAuthenticateMiddleware((userId) =>
       users.getAuthorizationContext(userId),
     ),
+    authorizeRole(ROLES.ADMIN),
     authorize(PERMISSIONS.CATEGORIES_MANAGE),
     validateParams(categoryParamsSchema),
     controller.delete,

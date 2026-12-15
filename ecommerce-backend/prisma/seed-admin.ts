@@ -22,7 +22,6 @@ async function main(): Promise<void> {
     );
   }
 
-  const passwordHash = await hashPassword(password);
   const prisma = new PrismaClient({ datasourceUrl: databaseUrl });
 
   try {
@@ -46,8 +45,8 @@ async function main(): Promise<void> {
           description: "Full administrative access",
         },
       });
-
       const allPermissions = await tx.permission.findMany({
+        where: { key: { in: Object.values(PERMISSIONS) } },
         select: { id: true },
       });
       await tx.rolePermission.createMany({
@@ -57,6 +56,27 @@ async function main(): Promise<void> {
         })),
         skipDuplicates: true,
       });
+
+      const existingAdmins = await tx.user.findMany({
+        where: { roles: { some: { roleId: adminRole.id } } },
+        select: { id: true, email: true },
+        take: 2,
+      });
+      if (existingAdmins.length > 0) {
+        if (
+          existingAdmins.length === 1 &&
+          existingAdmins[0].email === email
+        ) {
+          return {
+            userId: existingAdmins[0].id,
+            outcome: "already-configured",
+            permissionCount: allPermissions.length,
+          };
+        }
+        throw new Error(
+          "An ADMIN account already exists; bootstrap will not create or alter another account",
+        );
+      }
 
       const existingUser = await tx.user.findUnique({
         where: { email },
@@ -69,7 +89,7 @@ async function main(): Promise<void> {
             firstName: "Admin",
             lastName: null,
             email,
-            passwordHash,
+            passwordHash: await hashPassword(password),
             emailHash: hashIdentifier(email),
             phone: null,
             phoneHash: "",
@@ -107,7 +127,9 @@ async function main(): Promise<void> {
       },
       result.outcome === "created"
         ? "Admin account created and granted all permissions"
-        : "Existing account promoted to admin and granted all permissions",
+        : result.outcome === "promoted"
+          ? "Existing account promoted to admin and granted all permissions"
+          : "The configured admin account is already provisioned",
     );
   } finally {
     await prisma.$disconnect();

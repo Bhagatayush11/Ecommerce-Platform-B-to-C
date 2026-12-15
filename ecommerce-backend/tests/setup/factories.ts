@@ -14,8 +14,8 @@ export function createUserFixture(
   return {
     id: "user-test-id",
     firstName: "Test",
-    lastName: "Customer",
-    email: "customer@example.test",
+    lastName: "Test",
+    email: "user@example.test",
     phone: "+15551234567",
     status: UserStatus.ACTIVE,
     emailVerifiedAt: null,
@@ -33,7 +33,7 @@ export function createAuthUserFixture(
   return {
     ...createUserFixture(),
     passwordHash: "stored-password-hash",
-    roles: [{ role: { name: ROLES.CUSTOMER } }],
+    roles: [{ role: { name: ROLES.USER } }],
     ...overrides,
   };
 }
@@ -44,7 +44,7 @@ export function createAddressFixture(
   return {
     id: "address-test-id",
     type: AddressType.HOME,
-    fullName: "Test Customer",
+    fullName: "Test User",
     phone: "+15551234567",
     addressLine1: "123 Example Street",
     addressLine2: null,

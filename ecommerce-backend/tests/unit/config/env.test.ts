@@ -20,6 +20,8 @@ describe("environment configuration", () => {
     expect(defaults.JWT_ACCESS_TTL_SECONDS).toBe(900);
     expect(defaults.REFRESH_TOKEN_TTL_DAYS).toBe(30);
     expect(defaults.LOG_LEVEL).toBe("silent");
+    expect(defaults.LOG_FILE_ENABLED).toBe(false);
+    expect(defaults.LOG_FILE_PATH).toBe("logs/app.log");
 
     const parsed = envSchema.parse({
       ...developmentEnvironment,
@@ -42,6 +44,19 @@ describe("environment configuration", () => {
     expect(parsed.JWT_ACCESS_TTL_SECONDS).toBe(1200);
     expect(parsed.REFRESH_TOKEN_TTL_DAYS).toBe(14);
     expect(parsed.LOG_LEVEL).toBe("debug");
+    expect(parsed.LOG_FILE_ENABLED).toBe(true);
+    expect(parsed.LOG_FILE_PATH).toBe("logs/app.log");
+
+    expect(
+      envSchema.parse({
+        ...developmentEnvironment,
+        LOG_FILE_ENABLED: "false",
+        LOG_FILE_PATH: "logs/custom.log",
+      }),
+    ).toMatchObject({
+      LOG_FILE_ENABLED: false,
+      LOG_FILE_PATH: "logs/custom.log",
+    });
   });
 
   it("requires a MySQL URL outside tests but permits tests without a test database", () => {
@@ -93,6 +108,14 @@ describe("environment configuration", () => {
       envSchema.safeParse({
         ...testEnvironment,
         JWT_ACCESS_SECRET: "private-short-secret",
+      }),
+      envSchema.safeParse({
+        ...testEnvironment,
+        LOG_FILE_ENABLED: "yes",
+      }),
+      envSchema.safeParse({
+        ...testEnvironment,
+        LOG_FILE_PATH: "../outside.log",
       }),
     ];
 

@@ -36,7 +36,7 @@ function resolveLocalReference(document: unknown, reference: string): unknown {
 }
 
 describe("Swagger documentation", () => {
-  it("serves the OpenAPI document for all mounted Auth and Users routes", async () => {
+  it("documents canonical Auth, Users, and Categories routes without address aliases", async () => {
     const response = await request(app).get("/api-docs.json");
 
     expect(response.status).toBe(200);
@@ -51,19 +51,58 @@ describe("Swagger documentation", () => {
         "/users/me",
         "/users/addresses",
         "/users/addresses/{addressId}",
-        "/users/me/addresses",
-        "/users/me/addresses/{addressId}",
+        "/categories",
+        "/categories/slug/{slug}",
+        "/categories/{id}",
+        "/admin/me",
+        "/admin/users",
+        "/admin/users/{id}",
+        "/admin/users/{id}/status",
       ]),
+    );
+    const documentedPaths = response.body.paths as Record<
+      string,
+      Record<string, { tags?: string[] }>
+    >;
+    const adminOperations = Object.entries(documentedPaths)
+      .flatMap(([path, operations]) =>
+        Object.entries(operations)
+          .filter(([, operation]) => operation.tags?.includes("Admin"))
+          .map(([method]) => `${method.toUpperCase()} ${path}`),
+      )
+      .sort();
+    expect(adminOperations).toEqual(
+      [
+        "GET /admin/me",
+        "PATCH /admin/me",
+        "GET /admin/users",
+        "GET /admin/users/{id}",
+        "PATCH /admin/users/{id}/status",
+      ].sort(),
+    );
+    expect(response.body.components.schemas).not.toHaveProperty(
+      "CreateAdminRequest",
+    );
+    expect(response.body.components.schemas).not.toHaveProperty(
+      "UpdateRoleRequest",
+    );
+    expect(response.body.tags).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "Auth" }),
+        expect.objectContaining({ name: "Users" }),
+        expect.objectContaining({ name: "Admin" }),
+      ]),
+    );
+    expect(response.body.paths["/admin/me"].get.security).toEqual([
+      { bearerAuth: [] },
+    ]);
+    expect(response.body.paths).not.toHaveProperty("/users/me/addresses");
+    expect(response.body.paths).not.toHaveProperty(
+      "/users/me/addresses/{addressId}",
     );
     expect(
       response.body.paths["/users/addresses"].post.security,
     ).toEqual([{ bearerAuth: [] }]);
-    expect(
-      response.body.paths["/users/me/addresses"].get.deprecated,
-    ).not.toBe(true);
-    expect(
-      response.body.paths["/users/me/addresses/{addressId}"].delete.deprecated,
-    ).not.toBe(true);
     expect(
       response.body.components.schemas.CreateAddressRequest.properties,
     ).not.toHaveProperty("userId");

@@ -8,6 +8,11 @@ import {
   SERVER_ERROR_MESSAGES,
 } from "../constants";
 import { AppError } from "../errors/app-error";
+import {
+  detectRequestSource,
+  isApiRequestPath,
+  normalizeRequestRoute,
+} from "./request-logger";
 
 function isHttpError(
   error: unknown,
@@ -20,14 +25,29 @@ export function createErrorHandler(
 ): ErrorRequestHandler {
   return (error, req, res, _next) => {
     const errorContext = {
-      requestId: req.requestId,
-      method: req.method,
-      url: req.path,
+      event: "http.request.error",
+      ...(isApiRequestPath(req.originalUrl)
+        ? { requestId: req.requestId }
+        : {}),
+      source: detectRequestSource(req),
+      req: {
+        method: req.method,
+        url: normalizeRequestRoute(req),
+        remoteAddress: req.socket.remoteAddress,
+      },
+      res: {
+        statusCode:
+          error instanceof AppError
+            ? error.statusCode
+            : isHttpError(error) && typeof error.status === "number"
+              ? error.status
+              : HTTP_STATUS.INTERNAL_SERVER_ERROR,
+      },
     };
     const logUnexpectedError = () =>
       loggerInstance.error(
         { ...errorContext, err: error },
-        "Unhandled API error",
+        "Unhandled request error",
       );
 
     if (error instanceof AppError) {

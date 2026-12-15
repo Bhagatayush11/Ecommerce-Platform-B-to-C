@@ -45,7 +45,7 @@ export class UserService {
     const profile = toUserResponseDTO(user);
     logger.info(
       { event: "users.profile.fetched", userId: user.id },
-      "Customer profile fetched successfully",
+      "User profile fetched successfully",
     );
     return profile;
   }
@@ -59,7 +59,7 @@ export class UserService {
     const profile = toCompleteUserDTO(user);
     logger.info(
       { event: "users.profile.fetched", userId: user.id },
-      "Customer profile fetched successfully",
+      "User profile fetched successfully",
     );
     return profile;
   }
@@ -118,7 +118,7 @@ export class UserService {
     await invalidateCacheKeys(CACHE_KEYS.users.profile(user.id));
     logger.info(
       { event: "users.profile.updated", userId: user.id },
-      "Customer profile updated successfully",
+      "User profile updated successfully",
     );
     return toUserResponseDTO(updatedUser);
   }
@@ -139,7 +139,7 @@ export class UserService {
         userId: updatedUser.id,
         status: updatedUser.status,
       },
-      "Customer account status updated successfully",
+      "User account status updated successfully",
     );
     return updatedUser;
   }
@@ -153,7 +153,7 @@ export class UserService {
         userId,
         count: result.length,
       },
-      "Customer addresses fetched successfully",
+      "User addresses fetched successfully",
     );
     return result;
   }
@@ -170,7 +170,7 @@ export class UserService {
         userId,
         addressId: address.id,
       },
-      "Customer address fetched successfully",
+      "User address fetched successfully",
     );
     return result;
   }
@@ -185,7 +185,7 @@ export class UserService {
         addressId: address.id,
         isDefault: address.isDefault,
       },
-      "Customer address added successfully",
+      "User address added successfully",
     );
     return toAddressResponseDTO(address);
   }
@@ -215,7 +215,7 @@ export class UserService {
         addressId,
         defaultChanged: data.isDefault !== undefined,
       },
-      "Customer address updated successfully",
+      "User address updated successfully",
     );
     return toAddressResponseDTO(updatedAddress);
   }
@@ -228,7 +228,7 @@ export class UserService {
     await invalidateCacheKeys(CACHE_KEYS.users.profile(userId));
     logger.info(
       { event: "users.address.deleted", userId, addressId },
-      "Customer address deleted successfully",
+      "User address deleted successfully",
     );
   }
 }

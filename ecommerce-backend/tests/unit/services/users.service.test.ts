@@ -68,12 +68,12 @@ describe("UserService", () => {
       roles: [
         {
           userId: user.id,
-          roleId: "customer-role-id",
+          roleId: "user-role-id",
           assignedAt: user.createdAt,
           role: {
-            id: "customer-role-id",
-            name: "CUSTOMER",
-            description: "Customer role",
+            id: "user-role-id",
+            name: "USER",
+            description: "User role",
             permissions: [
               {
                 permission: {
@@ -94,13 +94,13 @@ describe("UserService", () => {
     expect(result.addresses).toEqual([address]);
     expect(result.roles[0]).toMatchObject({
       role: {
-        name: "CUSTOMER",
+        name: "USER",
         permissions: [{ key: "orders:read" }],
       },
     });
     expect(info).toHaveBeenCalledExactlyOnceWith(
       { event: "users.profile.fetched", userId: user.id },
-      "Customer profile fetched successfully",
+      "User profile fetched successfully",
     );
   });
 
@@ -121,7 +121,7 @@ describe("UserService", () => {
       roles: [
         {
           role: {
-            name: "CUSTOMER",
+            name: "USER",
             permissions: [
               { permission: { key: "orders:read" } },
               { permission: { key: "orders:read" } },
@@ -130,7 +130,7 @@ describe("UserService", () => {
         },
         {
           role: {
-            name: "SUPPORT",
+            name: "ADMIN",
             permissions: [{ permission: { key: "users:read" } }],
           },
         },
@@ -141,7 +141,7 @@ describe("UserService", () => {
       service.getAuthorizationContext("user-test-id"),
     ).resolves.toEqual({
       id: "user-test-id",
-      roles: ["CUSTOMER", "SUPPORT"],
+      roles: ["USER", "ADMIN"],
       permissions: ["orders:read", "users:read"],
     });
   });
@@ -221,7 +221,7 @@ describe("UserService", () => {
     );
     expect(info).toHaveBeenCalledExactlyOnceWith(
       { event: "users.profile.updated", userId: user.id },
-      "Customer profile updated successfully",
+      "User profile updated successfully",
     );
   });
 
@@ -243,7 +243,7 @@ describe("UserService", () => {
         userId: user.id,
         status: UserStatus.INACTIVE,
       },
-      "Customer account status updated successfully",
+      "User account status updated successfully",
     );
 
     info.mockClear();
@@ -279,7 +279,7 @@ describe("UserService", () => {
         userId: "user-test-id",
         count: 1,
       },
-      "Customer addresses fetched successfully",
+      "User addresses fetched successfully",
     );
     expect(info).toHaveBeenNthCalledWith(
       2,
@@ -288,7 +288,7 @@ describe("UserService", () => {
         userId: "user-test-id",
         addressId: address.id,
       },
-      "Customer address fetched successfully",
+      "User address fetched successfully",
     );
   });
 
@@ -333,7 +333,7 @@ describe("UserService", () => {
         addressId: address.id,
         isDefault: true,
       },
-      "Customer address added successfully",
+      "User address added successfully",
     );
   });
 
@@ -366,7 +366,7 @@ describe("UserService", () => {
         addressId: address.id,
         defaultChanged: false,
       },
-      "Customer address updated successfully",
+      "User address updated successfully",
     );
 
     info.mockClear();
@@ -394,7 +394,7 @@ describe("UserService", () => {
         userId: "user-test-id",
         addressId: "address-id",
       },
-      "Customer address deleted successfully",
+      "User address deleted successfully",
     );
 
     info.mockClear();

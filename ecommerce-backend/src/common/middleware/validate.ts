@@ -65,7 +65,13 @@ export function validateQuery<T extends object>(schema: ZodType<T>): RequestHand
       );
       return;
     }
-    Object.assign(req.query, result.data);
+    // Express 5 exposes req.query as a getter, so assign the parsed output directly.
+    Object.defineProperty(req, "query", {
+      value: result.data,
+      configurable: true,
+      enumerable: true,
+      writable: true,
+    });
     next();
   };
 }

@@ -23,12 +23,12 @@ async function main() {
     });
   }
 
-  const customer = await prisma.role.upsert({
-    where: { name: ROLES.CUSTOMER },
+  const user = await prisma.role.upsert({
+    where: { name: ROLES.USER },
     update: {},
     create: {
-      name: ROLES.CUSTOMER,
-      description: "Default shopping customer",
+      name: ROLES.USER,
+      description: "Default user account",
     },
   });
 
@@ -40,9 +40,9 @@ async function main() {
       description: "Full administrative access",
     },
   });
-
-
-  const allPermissions = await prisma.permission.findMany();
+  const allPermissions = await prisma.permission.findMany({
+    where: { key: { in: permissions } },
+  });
 
   const adminPermissionIds = allPermissions.map((p) => ({
     roleId: admin.id,
@@ -53,22 +53,19 @@ async function main() {
     data: adminPermissionIds,
     skipDuplicates: true,
   });
-
-  const customerPermissionKeys = [
+  const userPermissionKeys = [
     PERMISSIONS.PRODUCTS_READ,
   ];
 
-  const customerPermissions = allPermissions
-    .filter((p) => customerPermissionKeys.includes(
-      p.key as typeof customerPermissionKeys[number],
-    ))
+  const userPermissions = allPermissions
+    .filter((p) => userPermissionKeys.includes(p.key as typeof userPermissionKeys[number]))
     .map((p) => ({
-      roleId: customer.id,
+      roleId: user.id,
       permissionId: p.id,
     }));
 
   await prisma.rolePermission.createMany({
-    data: customerPermissions,
+    data: userPermissions,
     skipDuplicates: true,
   });
 

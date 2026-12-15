@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import { PERMISSIONS, HTTP_STATUS } from "../../common/constants";
+import { PERMISSIONS, HTTP_STATUS, ROLES } from "../../common/constants";
 import { CategoryService } from "./categories.service";
 import type {
   CreateCategoryInput,
@@ -16,6 +16,7 @@ export class CategoryController {
 
   private canManage(req: AuthenticatedRequest): boolean {
     return Boolean(
+      req.user?.roles.includes(ROLES.ADMIN) &&
       req.user?.permissions.includes(PERMISSIONS.CATEGORIES_MANAGE),
     );
   }

@@ -33,7 +33,7 @@ function getStringField(value: unknown, key: string): string {
 function addressInput(isDefault = false) {
   return {
     type: AddressType.HOME,
-    fullName: "Test Customer",
+    fullName: "Test User",
     phone: "+15551234567",
     addressLine1: "123 Example Street",
     city: "Example City",
@@ -51,7 +51,7 @@ async function createSession() {
     .post("/api/auth/register")
     .send({
       firstName: "Test",
-      lastName: "Customer",
+      lastName: "Test",
       email,
       password: "A-strong-test-password-2026",
     });
@@ -131,7 +131,7 @@ describe("Users API", () => {
     expect(forbiddenDelete.status).toBe(404);
   });
 
-  apiTest("keeps a single default address per customer", async () => {
+  apiTest("keeps a single default address per user", async () => {
     const session = await createSession();
     const headers = { Authorization: `Bearer ${session.token}` };
     const first = await request(session.app)

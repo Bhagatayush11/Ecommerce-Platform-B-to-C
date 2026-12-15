@@ -3,7 +3,7 @@ import { AddressType } from "../../../generated/prisma";
 import { createAddressSchema } from "../../../src/modules/users/users.validation";
 
 const addressInput = {
-  fullName: "Test Customer",
+  fullName: "Test User",
   phone: "+15551234567",
   addressLine1: "123 Example Street",
   city: "Example City",

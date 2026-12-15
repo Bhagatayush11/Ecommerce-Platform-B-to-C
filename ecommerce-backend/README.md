@@ -21,7 +21,7 @@ Install dependencies with `npm install`, then run:
 | `npm run prisma:studio` | Open Prisma Studio. |
 | `npx prisma db seed` | Seed the configured database with roles and permissions. |
 | `docker compose up -d mysql redis` | Start local MySQL and Redis containers. |
-| `npm run admin:bootstrap` | Create or promote the configured admin and grant all permissions. |
+| `npm run admin:bootstrap` | Provision the single configured admin and grant defined permissions. |
 
 Use the isolated test database instructions below before running API tests or
 Prisma migration commands. Do not point migration commands at production data.
@@ -49,13 +49,19 @@ Set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in the ignored local
 `.env` file, then run `npm run admin:bootstrap` against the intended database.
 The password must be at least 8 characters. The script creates the account
 when the email is missing, or assigns the ADMIN role to the matching account
-without changing its password or status. It also ensures the ADMIN role has
-every permission currently in the database. The script logs the outcome and
-user ID only; it never logs the email or password.
+without changing its password, status, or other role assignments. Re-running
+the script for that account is idempotent. If another ADMIN account already
+exists, bootstrap fails without creating or changing an account. It grants the
+ADMIN role only permissions defined by the application. The script logs the
+outcome and user ID only; it never logs the email or password.
 
-Successful login, refresh, and logout messages use the assigned role. If an
-account has both ADMIN and CUSTOMER roles, ADMIN takes precedence. The shared
-login endpoint is `POST /api/auth/login`.
+The application uses the `USER` and `ADMIN` roles. Successful login, refresh,
+and logout messages use the assigned role. The shared login endpoint is
+`POST /api/auth/login`.
+
+Existing databases with role records outside `USER` and `ADMIN` require an
+explicitly approved, data-preserving role migration before they can satisfy the
+two-role requirement. Application changes do not rewrite stored role data.
 
 Swagger UI is available at `/api-docs` and the raw OpenAPI document at
 `/api-docs.json` when the backend is running. With the default `PORT=3000`,
@@ -63,11 +69,19 @@ these are `http://localhost:3000/api-docs` and
 `http://localhost:3000/api-docs.json`; the health endpoint is
 `http://localhost:3000/health`.
 
-Application logs are written to stdout. Development logs are pretty-printed;
-production logs are structured JSON. Set `LOG_LEVEL` to `fatal`, `error`,
-`warn`, `info`, `debug`, `trace`, or `silent` to change verbosity. By default,
-the level is `info` outside tests and `silent` in tests when `LOG_LEVEL` is
-unset; an explicit value in `.env` overrides that default.
+Pino writes compact, human-readable request summaries to the terminal and
+structured JSONL records to `logs/app.log`. Terminal timestamps use the
+`Asia/Kolkata` timezone. Set `LOG_LEVEL` to `fatal`, `error`, `warn`, `info`,
+`debug`, `trace`, or `silent` to change verbosity. `LOG_FILE_ENABLED` controls
+file output and defaults to `true` outside tests and `false` in tests.
+`LOG_FILE_PATH` defaults to `logs/app.log`, resolved from the backend project
+root, and must point directly into its `logs/` directory. Log files are ignored
+by Git; `logs/.gitkeep` keeps the directory in the repository.
+
+The provided Docker Compose file runs only MySQL and Redis. If the API is run
+in a container and file logs must survive container replacement, mount the
+host directory into the backend project’s `logs/` directory, for example:
+`./logs:/app/logs`.
 
 Environment values are loaded and validated centrally by `src/config/env.ts`.
 `NODE_ENV` defaults to `development`; `PORT`, Redis port, and JWT TTLs default

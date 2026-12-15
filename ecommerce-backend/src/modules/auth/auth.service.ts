@@ -34,10 +34,7 @@ function getActorLogIdentity(roleNames: readonly string[]) {
   if (roleNames.includes(ROLES.ADMIN)) {
     return { role: ROLES.ADMIN, label: "Admin" };
   }
-  if (roleNames.includes(ROLES.CUSTOMER)) {
-    return { role: ROLES.CUSTOMER, label: "Customer" };
-  }
-  return { role: "USER", label: "User" };
+  return { role: ROLES.USER, label: "User" };
 }
 
 export class AuthService {
@@ -93,7 +90,7 @@ export class AuthService {
     const session = await this.createSession(user, metadata);
     logger.info(
       { event: "auth.registration.succeeded", userId: user.id },
-      "Customer registered",
+      "User registered",
     );
     return session;
   }
@@ -141,27 +138,47 @@ export class AuthService {
     const current = await this.authRepository.findRefreshToken(currentTokenHash);
 
     if (!current || current.type !== AuthTokenType.REFRESH_TOKEN) {
+      logger.warn(
+        { event: "auth.token_refresh.failed", reason: "invalid_token" },
+        "Token refresh failed",
+      );
       throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
     if (current.revokedAt) {
       await this.authRepository.revokeAllUserTokens(current.userId, now);
+      logger.warn(
+        { event: "auth.token_refresh.failed", reason: "token_reuse" },
+        "Token refresh failed",
+      );
       throw unauthorized(AUTH_ERROR_MESSAGES.REFRESH_TOKEN_REUSE_DETECTED);
     }
 
     if (current.expiresAt <= now) {
       await this.authRepository.revokeRefreshToken(currentTokenHash, now);
+      logger.warn(
+        { event: "auth.token_refresh.failed", reason: "expired_token" },
+        "Token refresh failed",
+      );
       throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
     if (current.user.status !== UserStatus.ACTIVE) {
       await this.authRepository.revokeAllUserTokens(current.userId, now);
+      logger.warn(
+        { event: "auth.token_refresh.failed", reason: "inactive_account" },
+        "Token refresh failed",
+      );
       throw unauthorized(AUTH_ERROR_MESSAGES.ACCOUNT_INACTIVE);
     }
 
     const user = await this.users.findById(current.userId);
     if (!user || user.status !== UserStatus.ACTIVE) {
       await this.authRepository.revokeAllUserTokens(current.userId, now);
+      logger.warn(
+        { event: "auth.token_refresh.failed", reason: "inactive_account" },
+        "Token refresh failed",
+      );
       throw unauthorized(AUTH_ERROR_MESSAGES.ACCOUNT_INACTIVE);
     }
 
@@ -181,6 +198,10 @@ export class AuthService {
 
     if (!rotated) {
       await this.authRepository.revokeAllUserTokens(user.id, now);
+      logger.warn(
+        { event: "auth.token_refresh.failed", reason: "token_reuse" },
+        "Token refresh failed",
+      );
       throw unauthorized(AUTH_ERROR_MESSAGES.REFRESH_TOKEN_REUSE_DETECTED);
     }
 
@@ -202,6 +223,10 @@ export class AuthService {
     const tokenHash = hashToken(refreshToken);
     const token = await this.authRepository.findRefreshToken(tokenHash);
     if (!token || token.type !== AuthTokenType.REFRESH_TOKEN) {
+      logger.warn(
+        { event: "auth.logout.failed", reason: "invalid_token" },
+        "Logout failed",
+      );
       throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 

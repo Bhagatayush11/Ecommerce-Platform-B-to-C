@@ -16,7 +16,6 @@ export const PERMISSIONS = {
 
   CATEGORIES_MANAGE: "categories:manage",
   COUPONS_MANAGE: "coupons:manage",
-  ROLES_MANAGE: "roles:manage",
 } as const;
 
 export type PermissionKey =
@@ -36,5 +35,4 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionKey, string> = {
   [PERMISSIONS.INVENTORY_UPDATE]: "Update inventory",
   [PERMISSIONS.CATEGORIES_MANAGE]: "Manage categories",
   [PERMISSIONS.COUPONS_MANAGE]: "Manage coupons",
-  [PERMISSIONS.ROLES_MANAGE]: "Manage roles and permissions",
 };

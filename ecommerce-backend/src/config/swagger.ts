@@ -5,6 +5,7 @@ import { AddressType, UserStatus } from "../../generated/prisma";
 import {
   APP_CONSTANTS,
   HTTP_STATUS,
+  ROLES,
   VALIDATION_LIMITS,
 } from "../common/constants";
 
@@ -20,7 +21,7 @@ const addressIdParameter: OpenAPIV3.ParameterObject = {
   name: "addressId",
   in: "path",
   required: true,
-  description: "ID of an address owned by the authenticated customer.",
+  description: "ID of an address owned by the authenticated user.",
   schema: {
     type: "string",
     minLength: VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH,
@@ -40,7 +41,7 @@ const addressListOperation: OpenAPIV3.OperationObject = {
   tags: ["Users"],
   operationId: "listMyAddresses",
   summary: "List my addresses",
-  description: "Returns addresses belonging to the authenticated customer.",
+  description: "Returns addresses belonging to the authenticated user.",
   security: bearerSecurity,
   responses: {
     "200": {
@@ -61,7 +62,7 @@ const createAddressOperation: OpenAPIV3.OperationObject = {
   operationId: "createMyAddress",
   summary: "Add an address",
   description:
-    "Creates an address for the authenticated customer. Ownership always comes from the bearer token; `userId` is not accepted.",
+    "Creates an address for the authenticated user. Ownership always comes from the bearer token; `userId` is not accepted.",
   security: bearerSecurity,
   requestBody: {
     required: true,
@@ -101,7 +102,7 @@ const getAddressOperation: OpenAPIV3.OperationObject = {
   operationId: "getMyAddress",
   summary: "Get an address",
   description:
-    "Returns an address only when it belongs to the authenticated customer.",
+    "Returns an address only when it belongs to the authenticated user.",
   security: bearerSecurity,
   parameters: [addressIdParameterRef],
   responses: {
@@ -123,7 +124,7 @@ const updateAddressOperation: OpenAPIV3.OperationObject = {
   operationId: "updateMyAddress",
   summary: "Update an address",
   description:
-    "Updates an address only when it belongs to the authenticated customer. Setting `isDefault` to true unsets the customer's previous default address.",
+    "Updates an address only when it belongs to the authenticated user. Setting `isDefault` to true unsets the user's previous default address.",
   security: bearerSecurity,
   parameters: [addressIdParameterRef],
   requestBody: {
@@ -154,7 +155,7 @@ const deleteAddressOperation: OpenAPIV3.OperationObject = {
   operationId: "deleteMyAddress",
   summary: "Delete an address",
   description:
-    "Deletes an address only when it belongs to the authenticated customer.",
+    "Deletes an address only when it belongs to the authenticated user.",
   security: bearerSecurity,
   parameters: [addressIdParameterRef],
   responses: {
@@ -166,31 +167,29 @@ const deleteAddressOperation: OpenAPIV3.OperationObject = {
   },
 };
 
-const alternateAddressDescription =
-  "Alternate route for the corresponding `/users/addresses` endpoint.";
-
 export const swaggerDocument: OpenAPIV3.Document = {
   openapi: "3.0.3",
   info: {
     title: "Ecommerce API",
     version: "1.0.0",
     description:
-      "Authentication and customer profile/address endpoints for the ecommerce backend.",
+      "Shared authentication and user/admin profile endpoints for the ecommerce backend.",
   },
   servers: [{ url: "/api", description: "API base path" }],
   tags: [
-    { name: "Auth", description: "Customer registration and token sessions." },
-    { name: "Users", description: "Authenticated customer profile and addresses." },
+    { name: "Auth", description: "User registration and shared token sessions." },
+    { name: "Users", description: "Authenticated user profile and addresses." },
+    { name: "Admin", description: "ADMIN-only account and user management." },
     { name: "Categories", description: "Public and administrative category management." },
   ],
   paths: {
     "/auth/register": {
       post: {
         tags: ["Auth"],
-        operationId: "registerCustomer",
-        summary: "Register a customer",
+        operationId: "registerUser",
+        summary: "Register a user",
         description:
-          "Creates a customer account and returns access and refresh tokens.",
+          "Creates a USER account and returns access and refresh tokens.",
         requestBody: {
           required: true,
           content: {
@@ -208,7 +207,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
         responses: {
           "201": {
-            description: "Customer registered.",
+            description: "User registered.",
             content: {
               "application/json": { schema: ref("AuthSession") },
             },
@@ -222,7 +221,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
     "/auth/login": {
       post: {
         tags: ["Auth"],
-        operationId: "loginCustomer",
+        operationId: "loginUser",
         summary: "Log in",
         description:
           "Authenticates with exactly one identifier: email or phone, plus password.",
@@ -295,7 +294,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
     "/auth/logout": {
       post: {
         tags: ["Auth"],
-        operationId: "logoutCustomer",
+        operationId: "logoutUser",
         summary: "Log out",
         description: "Revokes the supplied refresh token.",
         requestBody: {
@@ -320,7 +319,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         tags: ["Categories"],
         operationId: "listCategories",
         summary: "List categories",
-        description: "Lists categories. Public requests receive active categories only; an authenticated category manager may include inactive categories.",
+        description: "Lists categories. Public requests receive active categories only; an authenticated ADMIN with categories:manage may include inactive categories.",
         parameters: [
           { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
@@ -340,7 +339,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         tags: ["Categories"],
         operationId: "createCategory",
         summary: "Create a category",
-        description: "Creates a category. Requires the categories:manage permission.",
+        description: "Creates a category. Requires the ADMIN role and categories:manage permission.",
         security: bearerSecurity,
         requestBody: {
           required: true,
@@ -361,7 +360,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         tags: ["Categories"],
         operationId: "getCategoryBySlug",
         summary: "Get a category by slug",
-        description: "Returns an active category publicly. Category managers may retrieve inactive categories.",
+        description: "Returns an active category publicly. ADMIN users with categories:manage may retrieve inactive categories.",
         parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string", maxLength: 120 } }],
         responses: {
           "200": { description: "Category details.", content: { "application/json": { schema: ref("Category") } } },
@@ -388,7 +387,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         tags: ["Categories"],
         operationId: "updateCategory",
         summary: "Update a category",
-        description: "Updates category fields. Requires the categories:manage permission.",
+        description: "Updates category fields. Requires the ADMIN role and categories:manage permission.",
         security: bearerSecurity,
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
         requestBody: { required: true, content: { "application/json": { schema: ref("UpdateCategoryRequest"), example: { isActive: false } } } },
@@ -425,11 +424,11 @@ export const swaggerDocument: OpenAPIV3.Document = {
         operationId: "getMyProfile",
         summary: "Get my profile",
         description:
-          "Returns the authenticated customer's profile, addresses, roles, and permissions.",
+          "Returns the authenticated user's profile, addresses, roles, and permissions.",
         security: bearerSecurity,
         responses: {
           "200": {
-            description: "Complete customer profile.",
+            description: "Complete user profile.",
             content: {
               "application/json": { schema: ref("CompleteUser") },
             },
@@ -444,7 +443,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         operationId: "updateMyProfile",
         summary: "Update my profile",
         description:
-          "Updates the authenticated customer's editable profile fields. Roles and permissions cannot be changed here.",
+          "Updates the authenticated user's editable profile fields. Roles and permissions cannot be changed here.",
         security: bearerSecurity,
         requestBody: {
           required: true,
@@ -460,7 +459,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
         responses: {
           "200": {
-            description: "Updated customer profile.",
+            description: "Updated user profile.",
             content: {
               "application/json": { schema: ref("User") },
             },
@@ -482,33 +481,90 @@ export const swaggerDocument: OpenAPIV3.Document = {
       patch: updateAddressOperation,
       delete: deleteAddressOperation,
     },
-    "/users/me/addresses": {
+    "/admin/me": {
       get: {
-        ...addressListOperation,
-        operationId: "listMyAddressesAlternate",
-        description: alternateAddressDescription,
-      },
-      post: {
-        ...createAddressOperation,
-        operationId: "createMyAddressAlternate",
-        description: alternateAddressDescription,
-      },
-    },
-    "/users/me/addresses/{addressId}": {
-      get: {
-        ...getAddressOperation,
-        operationId: "getMyAddressAlternate",
-        description: alternateAddressDescription,
+        tags: ["Admin"],
+        operationId: "getAdminProfile",
+        summary: "Get the authenticated admin profile",
+        description: "Requires the ADMIN role and users:read permission.",
+        security: bearerSecurity,
+        responses: {
+          "200": { description: "Admin profile.", content: { "application/json": { schema: ref("AdminAccount") } } },
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+        },
       },
       patch: {
-        ...updateAddressOperation,
-        operationId: "updateMyAddressAlternate",
-        description: alternateAddressDescription,
+        tags: ["Admin"],
+        operationId: "updateAdminProfile",
+        summary: "Update the authenticated admin profile",
+        description: "Requires the ADMIN role and users:update permission. Role and authentication fields are not editable.",
+        security: bearerSecurity,
+        requestBody: { required: true, content: { "application/json": { schema: ref("UpdateAdminProfileRequest") } } },
+        responses: {
+          "200": { description: "Updated admin profile.", content: { "application/json": { schema: ref("AdminAccount") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+        },
       },
-      delete: {
-        ...deleteAddressOperation,
-        operationId: "deleteMyAddressAlternate",
-        description: alternateAddressDescription,
+    },
+    "/admin/users": {
+      get: {
+        tags: ["Admin"],
+        operationId: "listUsersForAdmin",
+        summary: "List users",
+        description: "Requires ADMIN role and users:read permission. Results are paginated.",
+        security: bearerSecurity,
+        parameters: [
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
+          { name: "search", in: "query", schema: { type: "string", maxLength: 100 } },
+          { name: "status", in: "query", schema: ref("UserStatus") },
+        ],
+        responses: {
+          "200": { description: "Paginated user accounts.", content: { "application/json": { schema: ref("AdminUserList") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+        },
+      },
+    },
+    "/admin/users/{id}": {
+      get: {
+        tags: ["Admin"],
+        operationId: "getUserForAdmin",
+        summary: "View a user account",
+        description: "Requires ADMIN role and users:read permission.",
+        security: bearerSecurity,
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH } }],
+        responses: {
+          "200": { description: "User account.", content: { "application/json": { schema: ref("AdminAccount") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+        },
+      },
+    },
+    "/admin/users/{id}/status": {
+      patch: {
+        tags: ["Admin"],
+        operationId: "updateUserStatusForAdmin",
+        summary: "Activate or deactivate a user",
+        description: "Requires ADMIN role and users:update permission. Deactivation revokes active refresh tokens.",
+        security: bearerSecurity,
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH } }],
+        requestBody: { required: true, content: { "application/json": { schema: ref("UpdateStatusRequest") } } },
+        responses: {
+          "200": { description: "Updated user account status.", content: { "application/json": { schema: ref("AdminAccount") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+        },
       },
     },
   },
@@ -542,13 +598,13 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
       },
       NotFound: {
-        description: "The requested resource was not found or is not owned by the customer.",
+        description: "The requested resource was not found or is not owned by the user.",
         content: {
           "application/json": { schema: ref("ApiError") },
         },
       },
       Conflict: {
-        description: "A customer with the supplied email or phone already exists.",
+        description: "A user with the supplied email or phone already exists.",
         content: {
           "application/json": { schema: ref("ApiError") },
         },
@@ -724,12 +780,74 @@ export const swaggerDocument: OpenAPIV3.Document = {
         required: ["id", "name", "description", "permissions"],
         properties: {
           id: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH },
-          name: { type: "string", maxLength: 50 },
+          name: ref("RoleName"),
           description: { type: "string", nullable: true, maxLength: 255 },
           permissions: {
             type: "array",
             items: ref("Permission"),
           },
+        },
+      },
+      RoleName: {
+        type: "string",
+        enum: [ROLES.USER, ROLES.ADMIN],
+      },
+      AdminAccount: {
+        allOf: [
+          ref("User"),
+          {
+            type: "object",
+            required: ["roles"],
+            properties: {
+              roles: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["assignedAt", "role"],
+                  properties: {
+                    assignedAt: { type: "string", format: "date-time" },
+                    role: ref("Role"),
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+      AdminUserList: {
+        type: "object",
+        required: ["data", "pagination"],
+        properties: {
+          data: { type: "array", items: ref("AdminAccount") },
+          pagination: {
+            type: "object",
+            required: ["page", "limit", "total", "totalPages"],
+            properties: {
+              page: { type: "integer", minimum: 1 },
+              limit: { type: "integer", minimum: 1 },
+              total: { type: "integer", minimum: 0 },
+              totalPages: { type: "integer", minimum: 0 },
+            },
+          },
+        },
+      },
+      UpdateAdminProfileRequest: {
+        type: "object",
+        minProperties: 1,
+        additionalProperties: false,
+        properties: {
+          firstName: { type: "string", minLength: VALIDATION_LIMITS.FIRST_NAME_MIN_LENGTH, maxLength: VALIDATION_LIMITS.FIRST_NAME_MAX_LENGTH },
+          lastName: { type: "string", nullable: true, maxLength: VALIDATION_LIMITS.LAST_NAME_MAX_LENGTH },
+          phone: { type: "string", nullable: true, minLength: VALIDATION_LIMITS.PHONE_MIN_LENGTH, maxLength: VALIDATION_LIMITS.PHONE_MAX_LENGTH },
+          avatarUrl: { type: "string", format: "uri", nullable: true, maxLength: VALIDATION_LIMITS.AVATAR_URL_MAX_LENGTH },
+        },
+      },
+      UpdateStatusRequest: {
+        type: "object",
+        required: ["status"],
+        additionalProperties: false,
+        properties: {
+          status: { type: "string", enum: [UserStatus.ACTIVE, UserStatus.INACTIVE] },
         },
       },
       UserRole: {
@@ -1101,7 +1219,7 @@ export function setupSwagger(app: Express): void {
     res.status(HTTP_STATUS.OK).json(swaggerDocument);
   });
   app.use(
-    "/api-docs",
+    APP_CONSTANTS.SWAGGER_UI_PATH,
     swaggerUi.serve,
     swaggerUi.setup(swaggerDocument),
   );

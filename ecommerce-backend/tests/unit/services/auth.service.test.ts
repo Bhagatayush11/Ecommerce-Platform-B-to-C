@@ -56,8 +56,8 @@ const metadata: AuthRequestMetadata = {
 
 const registration: RegisterInput = {
   firstName: "Test",
-  lastName: "Customer",
-  email: "customer@example.test",
+  lastName: "Test",
+  email: "user@example.test",
   phone: "+15551234567",
   password: "A-strong-test-password-2026",
 };
@@ -76,7 +76,7 @@ function refreshRecord(overrides: {
     revokedAt: overrides.revokedAt ?? null,
     user: {
       status: overrides.status ?? UserStatus.ACTIVE,
-      roles: (overrides.roles ?? [ROLES.CUSTOMER]).map((name) => ({
+      roles: (overrides.roles ?? [ROLES.USER]).map((name) => ({
         role: { name },
       })),
     },
@@ -181,18 +181,18 @@ describe("AuthService", () => {
       {
         event: "auth.login.succeeded",
         userId: authUser.id,
-        actorRole: ROLES.CUSTOMER,
+        actorRole: ROLES.USER,
       },
-      "Customer logged in",
+      "User logged in",
     );
     expect(info).toHaveBeenNthCalledWith(
       2,
       {
         event: "auth.login.succeeded",
         userId: authUser.id,
-        actorRole: ROLES.CUSTOMER,
+        actorRole: ROLES.USER,
       },
-      "Customer logged in",
+      "User logged in",
     );
   });
 
@@ -200,7 +200,7 @@ describe("AuthService", () => {
     const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     const authUser = createAuthUserFixture({
       roles: [
-        { role: { name: ROLES.CUSTOMER } },
+        { role: { name: ROLES.USER } },
         { role: { name: ROLES.ADMIN } },
       ],
     });
@@ -228,7 +228,7 @@ describe("AuthService", () => {
 
   it("rejects invalid passwords and inactive accounts", async () => {
     const info = vi.spyOn(logger, "info").mockImplementation(() => {});
-    vi.spyOn(logger, "warn").mockImplementation(() => {});
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
     const authUser = createAuthUserFixture();
     vi.spyOn(users, "findForAuth").mockResolvedValue(authUser);
     vi.mocked(verifyPassword).mockResolvedValue(false);
@@ -240,6 +240,10 @@ describe("AuthService", () => {
       ),
     ).rejects.toMatchObject({ statusCode: 401 });
     expect(info).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      { event: "auth.login.failed" },
+      "Login failed",
+    );
 
     vi.mocked(verifyPassword).mockResolvedValue(true);
     vi.spyOn(users, "findForAuth").mockResolvedValue(
@@ -282,13 +286,14 @@ describe("AuthService", () => {
       {
         event: "auth.token_refresh.succeeded",
         userId: user.id,
-        actorRole: ROLES.CUSTOMER,
+        actorRole: ROLES.USER,
       },
-      "Customer session refreshed",
+      "User session refreshed",
     );
   });
 
   it("revokes all sessions when a refresh token is reused", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
     vi.spyOn(authRepository, "findRefreshToken").mockResolvedValue(
       refreshRecord({ revokedAt: new Date() }),
     );
@@ -300,6 +305,10 @@ describe("AuthService", () => {
       service.refresh("reused-refresh-token", metadata),
     ).rejects.toMatchObject({ statusCode: 401 });
     expect(revokeAll).toHaveBeenCalledWith("user-test-id", expect.any(Date));
+    expect(warn).toHaveBeenCalledWith(
+      { event: "auth.token_refresh.failed", reason: "token_reuse" },
+      "Token refresh failed",
+    );
   });
 
   it("revokes a refresh token on logout", async () => {
@@ -320,9 +329,9 @@ describe("AuthService", () => {
       {
         event: "auth.logout.succeeded",
         userId: "user-test-id",
-        actorRole: ROLES.CUSTOMER,
+        actorRole: ROLES.USER,
       },
-      "Customer logged out",
+      "User logged out",
     );
   });
 

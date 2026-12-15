@@ -35,7 +35,7 @@ function makeRegistration(
 ) {
   return {
     firstName: "Test",
-    lastName: "Customer",
+    lastName: "Test",
     email,
     phone,
     password: "A-strong-test-password-2026",
@@ -65,7 +65,7 @@ describe("Auth API", () => {
     }
   });
 
-  apiTest("registers a customer and returns a safe user plus tokens", async () => {
+  apiTest("registers a user and returns a safe user plus tokens", async () => {
     const email = `auth-register-${randomUUID()}@example.test`;
     const response = await register(email);
 

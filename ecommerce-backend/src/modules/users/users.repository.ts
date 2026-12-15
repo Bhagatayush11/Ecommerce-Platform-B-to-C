@@ -42,10 +42,10 @@ export class UserRepository {
             create: {
               role: {
                 connectOrCreate: {
-                  where: { name: ROLES.CUSTOMER },
+                  where: { name: ROLES.USER },
                   create: {
-                    name: ROLES.CUSTOMER,
-                    description: "Default shopping customer",
+                    name: ROLES.USER,
+                    description: "Default user account",
                   },
                 },
               },
