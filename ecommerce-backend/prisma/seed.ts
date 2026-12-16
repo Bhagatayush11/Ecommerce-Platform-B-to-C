@@ -114,6 +114,42 @@ async function upsertCategory(
   });
 }
 
+async function seedProductsForCategory(
+  category: CategorySeedItem,
+  categoryId: number,
+  categoryNumber: number,
+): Promise<number> {
+  for (const productNumber of [1, 2]) {
+    const slug = `${category.slug}-sample-product-${productNumber}`;
+    const sku = `SEED-${category.slug.toUpperCase()}-${productNumber}`;
+    const price = `${1000 + categoryNumber * 100 + productNumber * 50}.00`;
+    const compareAtPrice = `${1200 + categoryNumber * 100 + productNumber * 50}.00`;
+    const productData = {
+      name: `${category.name} Sample Product ${productNumber}`,
+      sku,
+      description: category.description,
+      shortDescription: `Sample product ${productNumber} in ${category.name}.`,
+      brand: "Demo Brand",
+      price,
+      compareAtPrice,
+      categoryId,
+      status: "ACTIVE" as const,
+      isFeatured: productNumber === 1,
+    };
+
+    await prisma.product.upsert({
+      where: { slug },
+      update: productData,
+      create: {
+        ...productData,
+        slug,
+      },
+    });
+  }
+
+  return 2;
+}
+
 async function main() {
   const permissions = Object.values(PERMISSIONS);
 
@@ -177,10 +213,22 @@ async function main() {
   });
 
   let seededChildCount = 0;
+  let seededProductCount = 0;
+  let categoryNumber = 0;
   for (const parentSeed of categoryHierarchy) {
     const parent = await upsertCategory(parentSeed, null);
+    seededProductCount += await seedProductsForCategory(
+      parentSeed,
+      parent.id,
+      categoryNumber++,
+    );
     for (const childSeed of parentSeed.children) {
-      await upsertCategory(childSeed, parent.id);
+      const child = await upsertCategory(childSeed, parent.id);
+      seededProductCount += await seedProductsForCategory(
+        childSeed,
+        child.id,
+        categoryNumber++,
+      );
       seededChildCount += 1;
     }
   }
@@ -188,6 +236,9 @@ async function main() {
   console.log("Roles and permissions seeded successfully.");
   console.log(
     `Category hierarchy seeded: ${categoryHierarchy.length} parents, ${seededChildCount} children.`,
+  );
+  console.log(
+    `Products seeded: ${seededProductCount} across ${categoryNumber} categories (2 per category).`,
   );
 }
 
