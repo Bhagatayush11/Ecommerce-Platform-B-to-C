@@ -245,6 +245,25 @@ export function describeHttpRequest(
     if (path.includes("/categories/") && method === "DELETE") {
       return "Category deleted";
     }
+    if (path.endsWith("/products")) {
+      if (method === "POST") return "Product created";
+      return "Products fetched";
+    }
+    if (path.includes("/products/featured") && method === "GET") {
+      return "Featured products fetched";
+    }
+    if (path.includes("/products/") && method === "GET") {
+      return "Product fetched";
+    }
+    if (
+      path.includes("/products/") &&
+      (method === "PATCH" || method === "PUT")
+    ) {
+      return "Product updated";
+    }
+    if (path.includes("/products/") && method === "DELETE") {
+      return "Product archived";
+    }
     if (path.includes("/orders")) {
       if (method === "POST") return "Order created";
       if (method === "PATCH" || method === "PUT") return "Order updated";

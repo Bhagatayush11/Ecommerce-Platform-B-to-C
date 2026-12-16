@@ -110,7 +110,9 @@ export class CategoryRepository {
     );
   }
 
-  async checkProductsUsingCategory(_id: number): Promise<boolean> {
-    return false;
+  async checkProductsUsingCategory(id: number): Promise<boolean> {
+    return (
+      (await this.prisma.product.count({ where: { categoryId: id } })) > 0
+    );
   }
 }

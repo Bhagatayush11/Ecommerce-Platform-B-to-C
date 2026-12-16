@@ -32,6 +32,15 @@ export const ADDRESS_ERROR_MESSAGES = {
 export const PRODUCT_ERROR_MESSAGES = {
   NOT_FOUND: "Product not found.",
   UNAVAILABLE: "This product is currently unavailable.",
+  DUPLICATE_SKU: "A product with this SKU already exists.",
+  DUPLICATE_SLUG: "A product with this slug already exists.",
+  INVALID_CATEGORY: "The selected product category is invalid.",
+  INACTIVE_CATEGORY: "The selected product category is inactive.",
+  INVALID_PRICE: "The product price is invalid.",
+  COMPARE_AT_PRICE_REQUIRED:
+    "Compare-at price must be greater than or equal to the product price.",
+  REFERENCED_BY_OTHER_ENTITIES:
+    "This product cannot be deleted because it is referenced by other entities.",
 } as const;
 
 export const CATEGORY_ERROR_MESSAGES = {

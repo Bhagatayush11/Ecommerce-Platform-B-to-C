@@ -23,6 +23,7 @@ export const ADDRESS_SUCCESS_MESSAGES = {
 export const PRODUCT_SUCCESS_MESSAGES = {
   CREATED: "Product created successfully.",
   DELETED: "Product deleted successfully.",
+  ARCHIVED: "Product archived successfully.",
   LIST_RETRIEVED: "Products retrieved successfully.",
   RETRIEVED: "Product retrieved successfully.",
   UPDATED: "Product updated successfully.",
