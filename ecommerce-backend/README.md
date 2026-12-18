@@ -63,6 +63,98 @@ Existing databases with role records outside `USER` and `ADMIN` require an
 explicitly approved, data-preserving role migration before they can satisfy the
 two-role requirement. Application changes do not rewrite stored role data.
 
+## Product image uploads (Cloudinary)
+
+Product image files are stored in Cloudinary; image metadata is stored in
+MySQL. In the local, ignored `.env` file, set all three Cloudinary values:
+
+```dotenv
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+```
+
+Get these values from your Cloudinary account dashboard. Configure all three;
+the application rejects a partially configured set. Never commit `.env` or
+share the API secret. Restart the backend after changing these values.
+
+Start the local services and apply migrations to the intended development
+database before testing:
+
+```powershell
+docker compose up -d mysql redis
+npm run prisma:deploy
+npm run dev
+```
+
+Run the API from the `ecommerce-backend` directory. Keep it running in this
+terminal and use a second terminal for the commands below. Uploads require an
+`ADMIN` account with `products:update`; image deletion also requires
+`products:delete`. If needed, provision the single configured admin using the
+[Admin bootstrap](#admin-bootstrap) instructions.
+
+Log in and list available products in the second PowerShell terminal. Enter
+your own admin credentials when prompted; do not put credentials in this
+README or share them:
+
+```powershell
+$base = 'http://localhost:3000/api'
+$email = Read-Host 'Admin email'
+$securePassword = Read-Host 'Admin password' -AsSecureString
+$password = [System.Net.NetworkCredential]::new('', $securePassword).Password
+$body = @{ email = $email; password = $password } | ConvertTo-Json
+$login = Invoke-RestMethod -Uri "$base/auth/login" -Method Post `
+  -ContentType 'application/json' -Body $body
+$token = $login.accessToken
+if ([string]::IsNullOrWhiteSpace($token)) {
+  throw 'Login returned no access token; check the admin credentials.'
+}
+$headers = @{ Authorization = "Bearer $token" }
+$products = Invoke-RestMethod -Uri "$base/products?limit=20" -Headers $headers
+$products.data | Select-Object id, name, status, primaryImage
+```
+
+Choose an `ACTIVE` product from the output, then upload a local image no larger
+than 5 MiB. Replace the product ID and enter the full path to a JPEG, PNG, or
+WebP file when prompted:
+
+```powershell
+$productId = 'PASTE_PRODUCT_ID_HERE'
+$imagePath = Read-Host 'Full path to a JPEG, PNG, or WebP image'
+if (-not (Test-Path -LiteralPath $imagePath -PathType Leaf)) {
+  throw 'Image file does not exist.'
+}
+$mimeType = switch ([System.IO.Path]::GetExtension($imagePath).ToLowerInvariant()) {
+  '.jpg'  { 'image/jpeg' }
+  '.jpeg' { 'image/jpeg' }
+  '.png'  { 'image/png' }
+  '.webp' { 'image/webp' }
+  default { throw 'Supported formats are JPEG, PNG, and WebP.' }
+}
+$uploadField = "images=@$imagePath;type=$mimeType"
+curl.exe -X POST "$base/products/$productId/images" `
+  -H "Authorization: Bearer $token" `
+  -F $uploadField
+```
+
+A successful upload returns `201` with the image metadata and Cloudinary URL.
+Verify that it is available through the product API and open the URL:
+
+```powershell
+$images = Invoke-RestMethod -Uri "$base/products/$productId/images"
+$images.data | Format-Table id, altText, isPrimary, position, imageUrl
+$product = Invoke-RestMethod -Uri "$base/products/$productId"
+$product.primaryImage
+Start-Process $product.primaryImage.imageUrl
+```
+
+By default, uploads allow up to 5 MiB per file, 5 files per request, and 20
+images per product. These limits can be changed with the
+`PRODUCT_IMAGE_MAX_FILE_SIZE_BYTES`, `PRODUCT_IMAGE_MAX_FILES_PER_REQUEST`,
+and `PRODUCT_IMAGE_MAX_PER_PRODUCT` variables. Public image reads are available
+for active products; image mutations require the admin permissions described
+above. Swagger UI at `/api-docs` documents all image endpoints.
+
 Swagger UI is available at `/api-docs` and the raw OpenAPI document at
 `/api-docs.json` when the backend is running. With the default `PORT=3000`,
 these are `http://localhost:3000/api-docs` and
