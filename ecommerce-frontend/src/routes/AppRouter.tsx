@@ -1,0 +1,251 @@
+import { lazy, Suspense, useEffect } from "react";
+import {
+  BrowserRouter,
+  Link,
+  Route,
+  Routes,
+  useNavigate,
+} from "react-router-dom";
+import { SESSION_EXPIRED_EVENT } from "../constants/auth.constants";
+import { ADMIN_PERMISSIONS } from "../constants/admin.constants";
+import { StoreLayout } from "../layouts/StoreLayout";
+import { LoadingState } from "../components/common/LoadingState";
+import { RequireAdmin } from "./RequireAdmin";
+import { RequireAuth } from "./RequireAuth";
+
+const HomePage = lazy(() =>
+  import("../pages/home/HomePage").then((module) => ({
+    default: module.HomePage,
+  })),
+);
+const CategoriesPage = lazy(() =>
+  import("../pages/categories/CategoriesPage").then((module) => ({
+    default: module.CategoriesPage,
+  })),
+);
+const CategoryDetailPage = lazy(() =>
+  import("../pages/categories/CategoryDetailPage").then((module) => ({
+    default: module.CategoryDetailPage,
+  })),
+);
+const ProductListPage = lazy(() =>
+  import("../pages/products/ProductListPage").then((module) => ({
+    default: module.ProductListPage,
+  })),
+);
+const ProductDetailPage = lazy(() =>
+  import("../pages/products/ProductDetailPage").then((module) => ({
+    default: module.ProductDetailPage,
+  })),
+);
+const LoginPage = lazy(() =>
+  import("../pages/auth/LoginPage").then((module) => ({
+    default: module.LoginPage,
+  })),
+);
+const RegisterPage = lazy(() =>
+  import("../pages/auth/RegisterPage").then((module) => ({
+    default: module.RegisterPage,
+  })),
+);
+const ProfilePage = lazy(() =>
+  import("../pages/profile/ProfilePage").then((module) => ({
+    default: module.ProfilePage,
+  })),
+);
+const AdminLayout = lazy(() =>
+  import("../layouts/AdminLayout").then((module) => ({
+    default: module.AdminLayout,
+  })),
+);
+const AdminDashboardPage = lazy(() =>
+  import("../pages/admin/AdminDashboardPage").then((module) => ({
+    default: module.AdminDashboardPage,
+  })),
+);
+const ProductManagementPage = lazy(() =>
+  import("../pages/admin/ProductManagementPage").then((module) => ({
+    default: module.ProductManagementPage,
+  })),
+);
+const CategoryManagementPage = lazy(() =>
+  import("../pages/admin/CategoryManagementPage").then((module) => ({
+    default: module.CategoryManagementPage,
+  })),
+);
+
+function SessionExpirationRedirect() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    function handleSessionExpired() {
+      navigate("/login", {
+        replace: true,
+        state: { message: "Your session expired. Please sign in again." },
+      });
+    }
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () =>
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, [navigate]);
+
+  return null;
+}
+
+function NotFoundPage() {
+  return (
+    <section className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-start justify-center px-4 py-16 sm:px-6 lg:px-8">
+      <p className="text-xs font-bold tracking-[0.18em] text-emerald-800 uppercase">
+        404
+      </p>
+      <h1 className="mt-3 text-4xl font-semibold tracking-tight text-slate-950">
+        Page not found
+      </h1>
+      <p className="mt-3 max-w-lg text-slate-600">
+        The page you’re looking for isn’t available.
+      </p>
+      <Link
+        className="mt-6 inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        to="/"
+      >
+        Return home
+      </Link>
+    </section>
+  );
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <SessionExpirationRedirect />
+      <Routes>
+        <Route element={<StoreLayout />}>
+          <Route
+            path="/"
+            element={
+              <Suspense fallback={<LoadingState label="Loading storefront" />}>
+                <HomePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/categories"
+            element={
+              <Suspense fallback={<LoadingState label="Loading categories" />}>
+                <CategoriesPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/categories/:slug"
+            element={
+              <Suspense fallback={<LoadingState label="Loading category" />}>
+                <CategoryDetailPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/products"
+            element={
+              <Suspense fallback={<LoadingState label="Loading products" />}>
+                <ProductListPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/products/:slug"
+            element={
+              <Suspense fallback={<LoadingState label="Loading product" />}>
+                <ProductDetailPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              <Suspense fallback={<LoadingState label="Loading sign in" />}>
+                <LoginPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <Suspense fallback={<LoadingState label="Loading registration" />}>
+                <RegisterPage />
+              </Suspense>
+            }
+          />
+          <Route element={<RequireAuth />}>
+            <Route
+              path="/account"
+              element={
+                <Suspense fallback={<LoadingState label="Loading your account" />}>
+                  <ProfilePage />
+                </Suspense>
+              }
+            />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+        <Route element={<RequireAdmin />}>
+          <Route
+            element={
+              <Suspense fallback={<LoadingState label="Loading admin" />}>
+                <AdminLayout />
+              </Suspense>
+            }
+            path="/admin"
+          >
+            <Route
+              element={
+                <Suspense fallback={<LoadingState label="Loading overview" />}>
+                  <AdminDashboardPage />
+                </Suspense>
+              }
+              index
+            />
+            <Route
+              element={
+                <RequireAdmin
+                  requiredPermissions={[ADMIN_PERMISSIONS.PRODUCTS_READ]}
+                />
+              }
+            >
+              <Route
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Loading product management" />}
+                  >
+                    <ProductManagementPage />
+                  </Suspense>
+                }
+                path="products"
+              />
+            </Route>
+            <Route
+              element={
+                <RequireAdmin
+                  requiredPermissions={[ADMIN_PERMISSIONS.CATEGORIES_MANAGE]}
+                />
+              }
+            >
+              <Route
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Loading category management" />}
+                  >
+                    <CategoryManagementPage />
+                  </Suspense>
+                }
+                path="categories"
+              />
+            </Route>
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}

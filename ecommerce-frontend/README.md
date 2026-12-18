@@ -1,0 +1,74 @@
+# Ecommerce Frontend
+
+React, TypeScript, and Vite application for the B2C ecommerce platform.
+
+## Setup
+
+From this directory, install dependencies and create a local environment file:
+
+```powershell
+npm install
+Copy-Item .env.example .env
+```
+
+`VITE_API_BASE_URL` is the frontend API path. The Vite development server
+proxies `/api` requests to `BACKEND_ORIGIN`, which defaults to
+`http://localhost:3000`. Keep secrets out of frontend environment variables.
+
+## Authentication
+
+The login and registration forms use the backend's `/api/auth` endpoints.
+Access and refresh tokens are held in memory only; a full page reload requires
+signing in again. The API client refreshes tokens after an unauthorized
+response and clears the local session when the backend rejects the refresh
+token. The signed-in profile is loaded from `/api/users/me` for role and
+permission checks.
+
+The Vite proxy is for local development. Production hosting must route `/api`
+to the backend on the same origin or configure an appropriate backend CORS
+policy.
+
+## Commands
+
+```powershell
+npm run dev
+npm run lint
+npm run typecheck
+npm run build
+npm run preview
+```
+
+## Storefront catalog
+
+The home page, category browsing (`/categories` and `/categories/:slug`), and
+product listing/details (`/products` and `/products/:slug`) use the backend
+catalog APIs. Product search, category/brand/price/featured filters, sorting,
+and pagination are sent using the supported product-list query parameters.
+Public catalog requests show active products only. Product details display the
+backend image gallery when available; the current product response does not
+include a currency, so prices are formatted as INR.
+
+## Account profile and addresses
+
+The protected `/account` page loads the signed-in profile and saved addresses
+from `/api/users/me` and `/api/users/me/addresses`. Profile editing uses the
+backend's supported name, phone, and avatar URL fields; email and avatar upload
+are not supported by the current API. Saved addresses support create, update,
+and delete through the authenticated user routes.
+
+## Administration
+
+The protected `/admin` area uses the existing ADMIN role and catalog
+permissions from the signed-in profile. The overview derives product-status
+and category totals from the implemented list endpoints; the backend does not
+provide a separate dashboard or analytics endpoint. Product and category
+management use the existing `/api/products` and `/api/categories` CRUD routes.
+
+Product deletion in the backend archives the product instead of permanently
+removing it. Category deletion is permanent and is rejected while products or
+child categories reference it. Product image upload and gallery management
+remain separate from this phase; product forms do not attempt to upload files.
+
+An authenticated administrator account is required to exercise management
+mutations. The frontend hides controls and protects routes by permission, and
+the backend remains authoritative for authorization.
