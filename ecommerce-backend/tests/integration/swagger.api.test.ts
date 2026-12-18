@@ -36,6 +36,34 @@ function resolveLocalReference(document: unknown, reference: string): unknown {
 }
 
 describe("Swagger documentation", () => {
+  it("documents product image routes and image fields in product responses", async () => {
+    const response = await request(app).get("/api-docs.json");
+
+    expect(response.status).toBe(200);
+    expect(Object.keys(response.body.paths)).toEqual(
+      expect.arrayContaining([
+        "/products/{productId}/images",
+        "/products/{productId}/images/{imageId}/primary",
+        "/products/{productId}/images/reorder",
+        "/product-images/{imageId}",
+      ]),
+    );
+    expect(
+      response.body.paths["/products/{productId}/images"].post.security,
+    ).toEqual([{ bearerAuth: [] }]);
+    expect(
+      response.body.paths["/products/{productId}/images"].post.requestBody
+        .content["multipart/form-data"].schema,
+    ).toEqual({ $ref: "#/components/schemas/UploadProductImagesRequest" });
+    expect(response.body.components.schemas.ProductCore.properties)
+      .toHaveProperty("primaryImage");
+    expect(response.body.components.schemas.Product.allOf[1].properties)
+      .toHaveProperty("images");
+    expect(
+      response.body.components.schemas.ProductList.properties.data.items,
+    ).toEqual({ $ref: "#/components/schemas/ProductListItem" });
+  });
+
   it("documents canonical Auth, Users, and Categories routes without address aliases", async () => {
     const response = await request(app).get("/api-docs.json");
 

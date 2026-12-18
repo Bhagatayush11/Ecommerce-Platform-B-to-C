@@ -27,6 +27,7 @@ function product(overrides: Record<string, unknown> = {}) {
       slug: "electronics",
       isActive: true,
     },
+    images: [],
     status: "ACTIVE",
     isFeatured: true,
     createdAt: new Date("2026-12-14T00:00:00.000Z"),
@@ -126,5 +127,61 @@ describe("ProductService", () => {
     await service.delete(existing.id);
 
     expect(repository.archive).toHaveBeenCalledWith(existing.id);
+  });
+
+  it("includes ordered image details and the primary image on product details", async () => {
+    const images = [
+      {
+        id: "image_1",
+        imageUrl: "https://images.example.test/front.jpg",
+        altText: "Front",
+        isPrimary: true,
+        position: 0,
+      },
+      {
+        id: "image_2",
+        imageUrl: "https://images.example.test/side.jpg",
+        altText: "Side",
+        isPrimary: false,
+        position: 1,
+      },
+    ];
+    const repository = repositoryMock({
+      findBySlug: vi.fn().mockResolvedValue(product({ images })),
+    });
+    const service = new ProductService(repository);
+
+    const result = await service.getBySlug("wireless-headphones");
+
+    expect(result.primaryImage).toEqual(images[0]);
+    expect(result.images).toEqual(images);
+  });
+
+  it("includes only the primary image summary on product list items", async () => {
+    const primaryImage = {
+      id: "image_1",
+      imageUrl: "https://images.example.test/front.jpg",
+      altText: "Front",
+      isPrimary: true,
+      position: 0,
+    };
+    const repository = repositoryMock({
+      findMany: vi.fn().mockResolvedValue({
+        data: [product({ images: [primaryImage] })],
+        total: 1,
+      }),
+    });
+    const service = new ProductService(repository);
+
+    const result = await service.list({
+      page: 1,
+      limit: 10,
+      isFeatured: false,
+      sortBy: "createdAt",
+      sortOrder: "desc",
+    });
+
+    expect(result.data[0].primaryImage).toEqual(primaryImage);
+    expect(result.data[0]).not.toHaveProperty("images");
   });
 });

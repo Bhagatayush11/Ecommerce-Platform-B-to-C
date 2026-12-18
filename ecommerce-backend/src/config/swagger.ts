@@ -187,6 +187,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
     { name: "Admin", description: "ADMIN-only account and user management." },
     { name: "Categories", description: "Public and administrative category management." },
     { name: "Products", description: "Public product browsing and administrative product management." },
+    { name: "Product Images", description: "Product image browsing and administrative image management." },
   ],
   paths: {
     "/products": {
@@ -322,6 +323,135 @@ export const swaggerDocument: OpenAPIV3.Document = {
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", maxLength: 30 } }],
         responses: {
           "200": { description: "Product archived.", content: { "application/json": { schema: ref("DeleteConfirmation") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
+    "/products/{productId}/images": {
+      get: {
+        tags: ["Product Images"],
+        operationId: "listProductImages",
+        summary: "List images for a product",
+        description: "Lists active product images publicly. AUTHENTICATED ADMIN users with products:read may view images for all product statuses.",
+        parameters: [{ name: "productId", in: "path", required: true, schema: { type: "string", maxLength: 30 } }],
+        responses: {
+          "200": { description: "Product images.", content: { "application/json": { schema: ref("ProductImageList") } } },
+          "400": responseRef("BadRequest"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+      post: {
+        tags: ["Product Images"],
+        operationId: "uploadProductImages",
+        summary: "Upload product images",
+        description: "Requires the ADMIN role and products:update permission. Uploads JPEG, PNG, or WebP images.",
+        security: bearerSecurity,
+        parameters: [{ name: "productId", in: "path", required: true, schema: { type: "string", maxLength: 30 } }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: ref("UploadProductImagesRequest"),
+              encoding: { altTexts: { contentType: "application/json" } },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Images uploaded.", content: { "application/json": { schema: ref("ProductImageList") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+          "503": { description: "Cloudinary image storage is not configured.", content: { "application/json": { schema: ref("ApiError") } } },
+        },
+      },
+    },
+    "/products/{productId}/images/{imageId}/primary": {
+      patch: {
+        tags: ["Product Images"],
+        operationId: "setPrimaryProductImage",
+        summary: "Set a product's primary image",
+        description: "Requires the ADMIN role and products:update permission.",
+        security: bearerSecurity,
+        parameters: [
+          { name: "productId", in: "path", required: true, schema: { type: "string", maxLength: 30 } },
+          { name: "imageId", in: "path", required: true, schema: { type: "string", maxLength: 30 } },
+        ],
+        responses: {
+          "200": { description: "Primary image updated.", content: { "application/json": { schema: ref("ProductImage") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
+    "/products/{productId}/images/reorder": {
+      patch: {
+        tags: ["Product Images"],
+        operationId: "reorderProductImages",
+        summary: "Reorder a product's images",
+        description: "Requires the ADMIN role and products:update permission. Provide every image ID for the product exactly once.",
+        security: bearerSecurity,
+        parameters: [{ name: "productId", in: "path", required: true, schema: { type: "string", maxLength: 30 } }],
+        requestBody: { required: true, content: { "application/json": { schema: ref("ReorderProductImagesRequest") } } },
+        responses: {
+          "200": { description: "Images reordered.", content: { "application/json": { schema: ref("ProductImageList") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
+    "/product-images/{imageId}": {
+      get: {
+        tags: ["Product Images"],
+        operationId: "getProductImage",
+        summary: "Get a product image",
+        description: "Active product images are public. AUTHENTICATED ADMIN users with products:read may view images for all product statuses.",
+        parameters: [{ name: "imageId", in: "path", required: true, schema: { type: "string", maxLength: 30 } }],
+        responses: {
+          "200": { description: "Product image details.", content: { "application/json": { schema: ref("ProductImage") } } },
+          "400": responseRef("BadRequest"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+      patch: {
+        tags: ["Product Images"],
+        operationId: "updateProductImage",
+        summary: "Update product image metadata",
+        description: "Requires the ADMIN role and products:update permission.",
+        security: bearerSecurity,
+        parameters: [{ name: "imageId", in: "path", required: true, schema: { type: "string", maxLength: 30 } }],
+        requestBody: { required: true, content: { "application/json": { schema: ref("UpdateProductImageRequest") } } },
+        responses: {
+          "200": { description: "Product image updated.", content: { "application/json": { schema: ref("ProductImage") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+      delete: {
+        tags: ["Product Images"],
+        operationId: "deleteProductImage",
+        summary: "Delete a product image",
+        description: "Requires the ADMIN role and products:delete permission.",
+        security: bearerSecurity,
+        parameters: [{ name: "imageId", in: "path", required: true, schema: { type: "string", maxLength: 30 } }],
+        responses: {
+          "200": { description: "Product image deleted.", content: { "application/json": { schema: ref("DeleteConfirmation") } } },
           "400": responseRef("BadRequest"),
           "401": responseRef("Unauthorized"),
           "403": responseRef("Forbidden"),
@@ -789,9 +919,9 @@ export const swaggerDocument: OpenAPIV3.Document = {
           data: { type: "string", nullable: true, enum: [null] },
         },
       },
-      Product: {
+      ProductCore: {
         type: "object",
-        required: ["id", "name", "slug", "sku", "price", "categoryId", "category", "status", "isFeatured", "createdAt", "updatedAt"],
+        required: ["id", "name", "slug", "sku", "price", "categoryId", "category", "primaryImage", "status", "isFeatured", "createdAt", "updatedAt"],
         properties: {
           id: { type: "string", maxLength: 30 },
           name: { type: "string", maxLength: 200 },
@@ -813,17 +943,31 @@ export const swaggerDocument: OpenAPIV3.Document = {
               isActive: { type: "boolean" },
             },
           },
+          primaryImage: { allOf: [ref("ProductImageSummary")], nullable: true },
           status: { type: "string", enum: ["DRAFT", "ACTIVE", "ARCHIVED"] },
           isFeatured: { type: "boolean" },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
         },
       },
+      Product: {
+        allOf: [
+          ref("ProductCore"),
+          {
+            type: "object",
+            required: ["images"],
+            properties: {
+              images: { type: "array", items: ref("ProductImageSummary") },
+            },
+          },
+        ],
+      },
+      ProductListItem: ref("ProductCore"),
       ProductList: {
         type: "object",
         required: ["data", "pagination"],
         properties: {
-          data: { type: "array", items: ref("Product") },
+          data: { type: "array", items: ref("ProductListItem") },
           pagination: {
             type: "object",
             required: ["page", "limit", "total", "totalPages"],
@@ -833,6 +977,79 @@ export const swaggerDocument: OpenAPIV3.Document = {
               total: { type: "integer", minimum: 0 },
               totalPages: { type: "integer", minimum: 0 },
             },
+          },
+        },
+      },
+      ProductImageSummary: {
+        type: "object",
+        required: ["id", "imageUrl", "altText", "isPrimary", "position"],
+        properties: {
+          id: { type: "string", maxLength: 30 },
+          imageUrl: { type: "string", format: "uri", maxLength: 1000 },
+          altText: { type: "string", nullable: true, maxLength: 255 },
+          isPrimary: { type: "boolean" },
+          position: { type: "integer", minimum: 0 },
+        },
+      },
+      ProductImage: {
+        type: "object",
+        required: ["id", "productId", "imageUrl", "altText", "isPrimary", "position", "createdAt", "updatedAt"],
+        properties: {
+          id: { type: "string", maxLength: 30 },
+          productId: { type: "string", maxLength: 30 },
+          imageUrl: { type: "string", format: "uri", maxLength: 1000 },
+          altText: { type: "string", nullable: true, maxLength: 255 },
+          isPrimary: { type: "boolean" },
+          position: { type: "integer", minimum: 0 },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      ProductImageList: {
+        type: "object",
+        required: ["data"],
+        properties: {
+          data: { type: "array", items: ref("ProductImage") },
+        },
+      },
+      UploadProductImagesRequest: {
+        type: "object",
+        required: ["images"],
+        properties: {
+          images: {
+            type: "array",
+            minItems: 1,
+            maxItems: 5,
+            items: { type: "string", format: "binary" },
+            description: "JPEG, PNG, or WebP files; maximum 5 MiB each.",
+          },
+          altTexts: {
+            type: "string",
+            description: "Optional JSON array of alt text values, one per uploaded image.",
+            example: "[\"Front view\", \"Side view\"]",
+          },
+        },
+      },
+      UpdateProductImageRequest: {
+        type: "object",
+        minProperties: 1,
+        additionalProperties: false,
+        properties: {
+          altText: { type: "string", nullable: true, maxLength: 255 },
+          position: { type: "integer", minimum: 0, maximum: 4294967295 },
+        },
+      },
+      ReorderProductImagesRequest: {
+        type: "object",
+        required: ["imageIds"],
+        additionalProperties: false,
+        properties: {
+          imageIds: {
+            type: "array",
+            minItems: 1,
+            maxItems: 20,
+            uniqueItems: true,
+            items: { type: "string", maxLength: 30 },
           },
         },
       },

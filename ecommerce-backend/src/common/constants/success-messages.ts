@@ -29,6 +29,16 @@ export const PRODUCT_SUCCESS_MESSAGES = {
   UPDATED: "Product updated successfully.",
 } as const;
 
+export const PRODUCT_IMAGE_SUCCESS_MESSAGES = {
+  CREATED: "Product images uploaded successfully.",
+  LIST_RETRIEVED: "Product images retrieved successfully.",
+  RETRIEVED: "Product image retrieved successfully.",
+  UPDATED: "Product image updated successfully.",
+  PRIMARY_UPDATED: "Primary product image updated successfully.",
+  REORDERED: "Product images reordered successfully.",
+  DELETED: "Product image deleted successfully.",
+} as const;
+
 export const CATEGORY_SUCCESS_MESSAGES = {
   CREATED: "Product category created successfully.",
   DELETED: "Product category deleted successfully.",

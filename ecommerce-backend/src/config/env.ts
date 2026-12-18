@@ -68,6 +68,23 @@ function defaultedPositiveInteger(defaultValue: number) {
     .transform((value) => value ?? defaultValue);
 }
 
+function defaultedBoundedPositiveInteger(
+  defaultValue: number,
+  maximum: number,
+) {
+  return z
+    .preprocess(
+      (value) => {
+        const normalized = blankToUndefined(value);
+        return typeof normalized === "string"
+          ? Number(normalized)
+          : normalized;
+      },
+      z.number().int().positive().max(maximum).optional(),
+    )
+    .transform((value) => value ?? defaultValue);
+}
+
 function isValidMySqlUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -154,6 +171,18 @@ export const envSchema = z
     DATABASE_URL: optionalMySqlUrl,
     REDIS_URL: optionalRedisUrl,
     ELASTICSEARCH_URL: optionalElasticsearchUrl,
+    CLOUDINARY_CLOUD_NAME: optionalText,
+    CLOUDINARY_API_KEY: optionalText,
+    CLOUDINARY_API_SECRET: optionalPassword,
+    PRODUCT_IMAGE_MAX_FILE_SIZE_BYTES: defaultedBoundedPositiveInteger(
+      5 * 1024 * 1024,
+      20 * 1024 * 1024,
+    ),
+    PRODUCT_IMAGE_MAX_FILES_PER_REQUEST: defaultedBoundedPositiveInteger(
+      5,
+      10,
+    ),
+    PRODUCT_IMAGE_MAX_PER_PRODUCT: defaultedBoundedPositiveInteger(20, 100),
 
     JWT_ACCESS_SECRET: z
       .string()
@@ -166,6 +195,23 @@ export const envSchema = z
     BOOTSTRAP_ADMIN_PASSWORD: optionalAdminPassword,
   })
   .superRefine((data, context) => {
+    const cloudinaryCredentialCount = [
+      data.CLOUDINARY_CLOUD_NAME,
+      data.CLOUDINARY_API_KEY,
+      data.CLOUDINARY_API_SECRET,
+    ].filter(Boolean).length;
+    if (
+      cloudinaryCredentialCount !== 0 &&
+      cloudinaryCredentialCount !== 3
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["CLOUDINARY_CLOUD_NAME"],
+        message:
+          "CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET must be configured together",
+      });
+    }
+
     if (
       data.LOG_FILE_PATH &&
       !/^logs[\\/][^\\/]+\.log$/i.test(data.LOG_FILE_PATH)

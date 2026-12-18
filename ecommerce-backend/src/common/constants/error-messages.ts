@@ -43,6 +43,27 @@ export const PRODUCT_ERROR_MESSAGES = {
     "This product cannot be deleted because it is referenced by other entities.",
 } as const;
 
+export const PRODUCT_IMAGE_ERROR_MESSAGES = {
+  PRODUCT_NOT_FOUND: "Product not found.",
+  IMAGE_NOT_FOUND: "Product image not found.",
+  INVALID_FILE_TYPE: "Only JPEG, PNG, and WebP image files are allowed.",
+  INVALID_FILE_CONTENT: "The uploaded file content is not a supported image.",
+  FILE_TOO_LARGE: "An uploaded image exceeds the maximum file size.",
+  INVALID_FILE_COUNT: "The number of uploaded images is invalid.",
+  IMAGE_LIMIT_REACHED: "This product has reached its image limit.",
+  ALT_TEXT_COUNT_MISMATCH:
+    "Provide one alt-text entry for each uploaded image.",
+  INVALID_IMAGE_OWNERSHIP:
+    "One or more images do not belong to the specified product.",
+  CLOUDINARY_NOT_CONFIGURED:
+    "Image storage is not configured. Please contact support.",
+  CLOUDINARY_UPLOAD_FAILED:
+    "The image upload could not be completed. Please try again.",
+  CLOUDINARY_DELETE_FAILED:
+    "The image could not be removed from storage. Please try again.",
+  OPERATION_FAILED: "The product image operation could not be completed.",
+} as const;
+
 export const CATEGORY_ERROR_MESSAGES = {
   NOT_FOUND: "Product category not found.",
   DUPLICATE_NAME: "A category with this name already exists.",

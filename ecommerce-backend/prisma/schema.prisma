@@ -186,7 +186,8 @@ model Product {
   status           ProductStatus @default(DRAFT)
   isFeatured       Boolean       @default(false) @map("is_featured")
 
-  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images   ProductImage[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -200,4 +201,23 @@ model Product {
   @@index([createdAt])
   @@index([updatedAt])
   @@map("products")
+}
+
+model ProductImage {
+  id              String   @id @default(cuid()) @db.VarChar(30)
+  productId       String   @map("product_id") @db.VarChar(30)
+  imageUrl        String   @map("image_url") @db.VarChar(1000)
+  publicId        String   @unique @map("public_id") @db.VarChar(255)
+  altText         String?  @map("alt_text") @db.VarChar(255)
+  isPrimary       Boolean  @default(false) @map("is_primary")
+  position        Int      @default(0) @db.UnsignedInt
+  deletionPending Boolean  @default(false) @map("deletion_pending")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, position])
+  @@index([productId, isPrimary])
+  @@map("product_images")
 }

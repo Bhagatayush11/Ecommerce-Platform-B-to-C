@@ -4,7 +4,12 @@ import type {
   ListProductsInput,
   UpdateProductInput,
 } from "./products.validation";
-import { productSelect, ProductRecord } from "./products.select";
+import {
+  productListSelect,
+  productSelect,
+  ProductListRecord,
+  ProductRecord,
+} from "./products.select";
 
 export class ProductRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -57,7 +62,7 @@ export class ProductRepository {
   async findMany(
     filters: ListProductsInput,
     includeAllStatuses: boolean,
-  ): Promise<{ data: ProductRecord[]; total: number }> {
+  ): Promise<{ data: ProductListRecord[]; total: number }> {
     const page = filters.page ?? 1;
     const limit = filters.limit ?? 20;
     const sortBy = filters.sortBy ?? "createdAt";
@@ -104,7 +109,7 @@ export class ProductRepository {
         orderBy: { [sortBy]: sortOrder },
         skip: (page - 1) * limit,
         take: limit,
-        select: productSelect,
+        select: productListSelect,
       }),
       this.prisma.product.count({ where }),
     ]);
@@ -115,7 +120,7 @@ export class ProductRepository {
   async findFeatured(
     page: number,
     limit: number,
-  ): Promise<{ data: ProductRecord[]; total: number }> {
+  ): Promise<{ data: ProductListRecord[]; total: number }> {
     const where: Prisma.ProductWhereInput = {
       status: "ACTIVE",
       isFeatured: true,
@@ -127,7 +132,7 @@ export class ProductRepository {
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * limit,
         take: limit,
-        select: productSelect,
+        select: productListSelect,
       }),
       this.prisma.product.count({ where }),
     ]);

@@ -20,6 +20,7 @@ import { logger } from "../../config/logger";
 import {
   ProductListDTO,
   ProductResponseDTO,
+  toProductListItemDTO,
   toProductResponseDTO,
 } from "./products.dto";
 import { ProductRepository } from "./products.repository";
@@ -92,7 +93,7 @@ export class ProductService {
     const page = filters.page ?? 1;
     const limit = filters.limit ?? 20;
     const response: ProductListDTO = {
-      data: result.data.map(toProductResponseDTO),
+      data: result.data.map(toProductListItemDTO),
       pagination: {
         page,
         limit,
@@ -126,7 +127,7 @@ export class ProductService {
     const limit = filters.limit ?? 20;
     const result = await this.products.findFeatured(page, limit);
     const response: ProductListDTO = {
-      data: result.data.map(toProductResponseDTO),
+      data: result.data.map(toProductListItemDTO),
       pagination: {
         page,
         limit,
@@ -340,8 +341,8 @@ export class ProductService {
         ? [CACHE_KEYS.products.slug(oldSlug)]
         : []),
     );
-    await invalidateCachePattern("products:list:*");
-    await invalidateCachePattern("products:featured:*");
+    await invalidateCachePattern("products:v2:list:*");
+    await invalidateCachePattern("products:v2:featured:*");
     logger.info(
       { event: "product.cache.invalidated", productId: product.id },
       "Product cache invalidated successfully",

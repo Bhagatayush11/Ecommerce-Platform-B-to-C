@@ -238,4 +238,44 @@ describe("environment configuration", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("validates optional Cloudinary credentials and product image limits", () => {
+    expect(envSchema.parse(testEnvironment)).toMatchObject({
+      PRODUCT_IMAGE_MAX_FILE_SIZE_BYTES: 5 * 1024 * 1024,
+      PRODUCT_IMAGE_MAX_FILES_PER_REQUEST: 5,
+      PRODUCT_IMAGE_MAX_PER_PRODUCT: 20,
+    });
+
+    expect(
+      envSchema.safeParse({
+        ...testEnvironment,
+        CLOUDINARY_CLOUD_NAME: "demo-cloud",
+        CLOUDINARY_API_KEY: "123456",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      envSchema.parse({
+        ...testEnvironment,
+        CLOUDINARY_CLOUD_NAME: "demo-cloud",
+        CLOUDINARY_API_KEY: "123456",
+        CLOUDINARY_API_SECRET: "demo-secret",
+        PRODUCT_IMAGE_MAX_FILE_SIZE_BYTES: "10485760",
+        PRODUCT_IMAGE_MAX_FILES_PER_REQUEST: "3",
+        PRODUCT_IMAGE_MAX_PER_PRODUCT: "12",
+      }),
+    ).toMatchObject({
+      CLOUDINARY_CLOUD_NAME: "demo-cloud",
+      PRODUCT_IMAGE_MAX_FILE_SIZE_BYTES: 10 * 1024 * 1024,
+      PRODUCT_IMAGE_MAX_FILES_PER_REQUEST: 3,
+      PRODUCT_IMAGE_MAX_PER_PRODUCT: 12,
+    });
+
+    expect(
+      envSchema.safeParse({
+        ...testEnvironment,
+        PRODUCT_IMAGE_MAX_FILE_SIZE_BYTES: "22020096",
+      }).success,
+    ).toBe(false);
+  });
 });

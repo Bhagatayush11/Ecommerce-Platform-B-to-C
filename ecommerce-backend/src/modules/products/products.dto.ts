@@ -1,5 +1,8 @@
 import { Decimal } from "@prisma/client/runtime/library";
-import type { ProductRecord } from "./products.select";
+import type {
+  ProductListRecord,
+  ProductRecord,
+} from "./products.select";
 
 export interface ProductCategoryDTO {
   id: number;
@@ -20,14 +23,26 @@ export interface ProductResponseDTO {
   compareAtPrice: string | null;
   categoryId: number;
   category: ProductCategoryDTO;
+  primaryImage: ProductImageSummaryDTO | null;
+  images: ProductImageSummaryDTO[];
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
   isFeatured: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
 
+export interface ProductImageSummaryDTO {
+  id: string;
+  imageUrl: string;
+  altText: string | null;
+  isPrimary: boolean;
+  position: number;
+}
+
+export type ProductListItemDTO = Omit<ProductResponseDTO, "images">;
+
 export interface ProductListDTO {
-  data: ProductResponseDTO[];
+  data: ProductListItemDTO[];
   pagination: {
     page: number;
     limit: number;
@@ -40,9 +55,7 @@ function serializeDecimal(value: Decimal): string {
   return value.toFixed(2);
 }
 
-export function toProductResponseDTO(
-  product: ProductRecord,
-): ProductResponseDTO {
+function toProductFields(product: ProductRecord | ProductListRecord) {
   return {
     id: product.id,
     name: product.name,
@@ -66,5 +79,44 @@ export function toProductResponseDTO(
     isFeatured: product.isFeatured,
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
+  };
+}
+
+function toProductImageSummary(image: {
+  id: string;
+  imageUrl: string;
+  altText: string | null;
+  isPrimary: boolean;
+  position: number;
+}): ProductImageSummaryDTO {
+  return {
+    id: image.id,
+    imageUrl: image.imageUrl,
+    altText: image.altText,
+    isPrimary: image.isPrimary,
+    position: image.position,
+  };
+}
+
+export function toProductResponseDTO(
+  product: ProductRecord,
+): ProductResponseDTO {
+  const images = product.images.map(toProductImageSummary);
+  return {
+    ...toProductFields(product),
+    primaryImage: images.find((image) => image.isPrimary) ?? null,
+    images,
+  };
+}
+
+export function toProductListItemDTO(
+  product: ProductListRecord,
+): ProductListItemDTO {
+  const primaryImage = product.images[0];
+  return {
+    ...toProductFields(product),
+    primaryImage: primaryImage
+      ? toProductImageSummary(primaryImage)
+      : null,
   };
 }

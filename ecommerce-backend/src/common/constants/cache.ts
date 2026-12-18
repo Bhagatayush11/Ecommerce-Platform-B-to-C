@@ -6,11 +6,15 @@ export const CACHE_TTL = {
 
 export const CACHE_KEYS = {
   products: {
-    list: (queryHash = "active") => `products:list:${queryHash}`,
-    detail: (productId: string) => `products:id:${productId}`,
-    slug: (slug: string) => `products:slug:${slug}`,
+    list: (queryHash = "active") => `products:v2:list:${queryHash}`,
+    detail: (productId: string) => `products:v2:id:${productId}`,
+    slug: (slug: string) => `products:v2:slug:${slug}`,
     featured: (queryHash = "default") =>
-      `products:featured:${queryHash}`,
+      `products:v2:featured:${queryHash}`,
+  },
+  productImages: {
+    list: (productId: string) => `product-images:list:${productId}`,
+    detail: (imageId: string) => `product-images:detail:${imageId}`,
   },
   categories: {
     list: (queryHash = "active") => `categories:list:${queryHash}`,
