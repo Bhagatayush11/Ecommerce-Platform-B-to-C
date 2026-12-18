@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Image as ImageIcon, Pencil, Plus, Search } from "lucide-react";
+import {
+  Archive,
+  Image as ImageIcon,
+  Images,
+  Pencil,
+  Plus,
+  Search,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { AdminProductForm } from "../../components/forms/AdminProductForm";
 import { Button } from "../../components/common/Button";
@@ -8,6 +15,7 @@ import { ErrorMessage } from "../../components/common/ErrorMessage";
 import { LoadingState } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
 import { Toast } from "../../components/common/Toast";
+import { ProductImageManager } from "../../components/products/ProductImageManager";
 import { ADMIN_PERMISSIONS } from "../../constants/admin.constants";
 import { categoryService } from "../../services/category.service";
 import { productService } from "../../services/product.service";
@@ -57,6 +65,9 @@ export function ProductManagementPage() {
     useState<ProductListItem | null>(null);
   const [productToArchive, setProductToArchive] =
     useState<ProductListItem | null>(null);
+  const [imageProduct, setImageProduct] = useState<ProductListItem | null>(
+    null,
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const params: ProductListParams = {
@@ -159,8 +170,7 @@ export function ProductManagementPage() {
             Products
           </h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            Manage product details and publication status. Product image
-            management is handled in a separate phase.
+            Manage product details, publication status, and image galleries.
           </p>
         </div>
         {canCreate && (
@@ -256,11 +266,7 @@ export function ProductManagementPage() {
                   <th className="px-4 py-3" scope="col">Price</th>
                   <th className="px-4 py-3" scope="col">Status</th>
                   <th className="px-4 py-3" scope="col">Featured</th>
-                  {(canUpdate || canArchive) && (
-                    <th className="px-4 py-3 text-right" scope="col">
-                      Actions
-                    </th>
-                  )}
+                  <th className="px-4 py-3 text-right" scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -272,7 +278,9 @@ export function ProductManagementPage() {
                           <img
                             alt=""
                             className="size-12 rounded-xl bg-slate-100 object-cover"
+                            decoding="async"
                             height={48}
+                            loading="lazy"
                             src={product.primaryImage.imageUrl}
                             width={48}
                           />
@@ -308,38 +316,44 @@ export function ProductManagementPage() {
                     <td className="px-4 py-3 text-slate-700">
                       {product.isFeatured ? "Yes" : "No"}
                     </td>
-                    {(canUpdate || canArchive) && (
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-2">
-                          {canUpdate && (
-                            <button
-                              aria-label={`Edit ${product.name}`}
-                              className="flex size-10 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-                              onClick={() => {
-                                setEditingProduct(product);
-                                setIsFormOpen(true);
-                              }}
-                              type="button"
-                            >
-                              <Pencil aria-hidden="true" className="size-4" />
-                            </button>
-                          )}
-                          {canArchive && product.status !== "ARCHIVED" && (
-                            <button
-                              aria-label={`Archive ${product.name}`}
-                              className="flex size-10 items-center justify-center rounded-full text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
-                              onClick={() => {
-                                archiveMutation.reset();
-                                setProductToArchive(product);
-                              }}
-                              type="button"
-                            >
-                              <Archive aria-hidden="true" className="size-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-1">
+                        <button
+                          aria-label={`Manage images for ${product.name}`}
+                          className="flex size-10 items-center justify-center rounded-full text-slate-600 transition hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                          onClick={() => setImageProduct(product)}
+                          type="button"
+                        >
+                          <Images aria-hidden="true" className="size-4" />
+                        </button>
+                        {canUpdate && (
+                          <button
+                            aria-label={`Edit ${product.name}`}
+                            className="flex size-10 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                            onClick={() => {
+                              setEditingProduct(product);
+                              setIsFormOpen(true);
+                            }}
+                            type="button"
+                          >
+                            <Pencil aria-hidden="true" className="size-4" />
+                          </button>
+                        )}
+                        {canArchive && product.status !== "ARCHIVED" && (
+                          <button
+                            aria-label={`Archive ${product.name}`}
+                            className="flex size-10 items-center justify-center rounded-full text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
+                            onClick={() => {
+                              archiveMutation.reset();
+                              setProductToArchive(product);
+                            }}
+                            type="button"
+                          >
+                            <Archive aria-hidden="true" className="size-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -436,6 +450,13 @@ export function ProductManagementPage() {
       <Toast
         message={toastMessage}
         onDismiss={() => setToastMessage(null)}
+      />
+      <ProductImageManager
+        canDelete={canArchive}
+        canUpdate={canUpdate}
+        key={imageProduct?.id ?? "no-product-image-manager"}
+        onClose={() => setImageProduct(null)}
+        product={imageProduct}
       />
     </div>
   );

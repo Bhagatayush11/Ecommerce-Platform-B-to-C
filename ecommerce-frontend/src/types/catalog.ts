@@ -35,6 +35,20 @@ export interface ProductImageSummary {
   position: number;
 }
 
+export interface ProductImage extends ProductImageSummary {
+  productId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductImageListResponse {
+  data: ProductImage[];
+}
+
+export interface ProductImageUpdatePayload {
+  altText?: string | null;
+}
+
 export interface ProductListItem {
   id: string;
   name: string;

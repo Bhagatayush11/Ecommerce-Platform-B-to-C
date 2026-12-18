@@ -28,6 +28,12 @@ The Vite proxy is for local development. Production hosting must route `/api`
 to the backend on the same origin or configure an appropriate backend CORS
 policy.
 
+The frontend image limit variables in `.env.example` are UI-side prechecks for
+the backend defaults (5 MiB per file, 5 files per request, and 20 images per
+product). If the backend limits are customized, set the corresponding Vite
+values to match. The backend remains authoritative for upload size, file type,
+Cloudinary configuration, and per-product image limits.
+
 ## Commands
 
 ```powershell
@@ -66,9 +72,27 @@ management use the existing `/api/products` and `/api/categories` CRUD routes.
 
 Product deletion in the backend archives the product instead of permanently
 removing it. Category deletion is permanent and is rejected while products or
-child categories reference it. Product image upload and gallery management
-remain separate from this phase; product forms do not attempt to upload files.
+child categories reference it. Product image upload and gallery management are
+available from each product's image manager; product details and images remain
+separate management workflows.
 
 An authenticated administrator account is required to exercise management
 mutations. The frontend hides controls and protects routes by permission, and
 the backend remains authoritative for authorization.
+
+## Product image management
+
+From `/admin/products`, open a product's image manager to upload multiple
+JPEG, PNG, or WebP images, preview files, enter per-image alt text, view the
+gallery, change the primary image and ordering, update saved alt text, or
+delete an image. Uploads use `POST /api/products/:productId/images` as
+multipart form data with repeated `images` fields and an `altTexts` JSON array.
+Image gallery reads and updates use the existing product-image routes; no
+Cloudinary credentials are exposed to the frontend.
+
+Uploads, primary-image changes, reordering, and metadata updates require
+`products:update`; image deletion requires `products:delete`. Cloudinary must
+be configured by the backend for upload and deletion. The API can still reject
+requests for unsupported file contents, configured limit mismatches, missing
+Cloudinary configuration, or other validation errors, which are shown in the
+admin interface.

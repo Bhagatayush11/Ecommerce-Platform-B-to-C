@@ -205,10 +205,6 @@ export function AdminProductForm({
         />
         Feature this product
       </label>
-      <p className="text-sm leading-6 text-slate-500">
-        Product image uploads and gallery management are handled separately in
-        the image-management phase.
-      </p>
       <div className="flex flex-wrap gap-3">
         <Button
           disabled={!product && categories.length === 0}
