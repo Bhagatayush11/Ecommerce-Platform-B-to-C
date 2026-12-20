@@ -175,6 +175,24 @@ describe("centralized Pino logging", () => {
     expect(line).not.toContain("Unknown");
   });
 
+  it("preserves full startup messages and safe diagnostic details", () => {
+    const line = formatTerminalLogRecord(
+      {
+        level: 60,
+        time: "2026-12-15T00:00:00.000Z",
+        event: "server.startup.failed",
+        port: 3000,
+        code: "EADDRINUSE",
+        msg: "API port is already in use",
+      },
+      { colorize: false },
+    );
+
+    expect(line).toBe(
+      "[2026-12-15 05:30:00] FATAL [APP] API port is already in use (port=3000 code=EADDRINUSE)",
+    );
+  });
+
   it("keeps configured levels, JSON timestamps, redaction, and root log paths", () => {
     const options = getLoggerOptions("development", "debug");
     expect(options.level).toBe("debug");

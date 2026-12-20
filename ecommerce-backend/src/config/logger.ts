@@ -361,9 +361,19 @@ export function formatTerminalLogRecord(
   const rawMessage =
     typeof record.msg === "string" ? sanitizeErrorText(record.msg) : "System event";
   const description =
-    sanitizeTerminalText(rawMessage).split(" ").slice(0, 3).join(" ") ||
-    "System event";
-  return `[${timestamp}] ${formatLevel(level, colorize)} [APP] ${description}`;
+    sanitizeTerminalText(rawMessage) || "System event";
+  const details = [
+    ["port", record.port],
+    ["code", record.code],
+    ["errorCode", record.errorCode],
+    ["errorName", record.errorName],
+    ["environment", record.environment],
+    ["clusterStatus", record.clusterStatus],
+  ]
+    .filter(([, value]) => typeof value === "string" || typeof value === "number")
+    .map(([key, value]) => `${key}=${sanitizeTerminalText(String(value))}`)
+    .join(" ");
+  return `[${timestamp}] ${formatLevel(level, colorize)} [APP] ${description}${details ? ` (${details})` : ""}`;
 }
 
 export function resolveLogFilePath(
