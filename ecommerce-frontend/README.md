@@ -18,15 +18,19 @@ proxies `/api` requests to `BACKEND_ORIGIN`, which defaults to
 ## Authentication
 
 The login and registration forms use the backend's `/api/auth` endpoints.
-Access and refresh tokens are held in memory only; a full page reload requires
-signing in again. The API client refreshes tokens after an unauthorized
-response and clears the local session when the backend rejects the refresh
-token. The signed-in profile is loaded from `/api/users/me` for role and
+The short-lived access token stays in memory. The backend sends the rotating
+refresh token in an `HttpOnly`, `SameSite=Lax` cookie, so the frontend can
+restore the session after a page reload without putting refresh tokens in
+JavaScript-accessible storage. The API client refreshes the access token on
+startup and after an unauthorized response; logout revokes and clears the
+cookie. The signed-in profile is loaded from `/api/users/me` for role and
 permission checks.
 
-The Vite proxy is for local development. Production hosting must route `/api`
-to the backend on the same origin or configure an appropriate backend CORS
-policy.
+The Vite proxy is for local development. In production, route `/api` to the
+backend on the same origin. The refresh cookie is `SameSite=Lax` and `Secure`
+in production; a separate frontend/API origin also needs credentialed CORS on
+the backend and must remain same-site. Cross-site hosting requires a deliberate
+cookie and CSRF-protection design.
 
 The frontend image limit variables in `.env.example` are UI-side prechecks for
 the backend defaults (5 MiB per file, 5 files per request, and 20 images per

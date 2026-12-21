@@ -10,6 +10,7 @@ export const api = axios.create({
   baseURL: apiBaseUrl,
   timeout: 15_000,
   headers: { Accept: "application/json" },
+  withCredentials: true,
 });
 
 api.interceptors.request.use((config) => {
@@ -30,10 +31,8 @@ function isAuthEndpoint(url: string | undefined) {
   );
 }
 
-async function refreshAccessToken(refreshToken: string): Promise<string> {
-  const { data } = await api.post<AuthSession>("/auth/refresh", {
-    refreshToken,
-  });
+async function refreshAccessToken(): Promise<string> {
+  const { data } = await api.post<AuthSession>("/auth/refresh", {});
   useAuthStore.getState().updateTokens(data);
   return data.accessToken;
 }
@@ -51,9 +50,9 @@ api.interceptors.response.use(
       originalRequest &&
       !originalRequest._retry &&
       !isAuthEndpoint(originalRequest.url);
-    const currentRefreshToken = useAuthStore.getState().refreshToken;
+    const currentAccessToken = useAuthStore.getState().accessToken;
 
-    if (!canRefresh || !currentRefreshToken) {
+    if (!canRefresh || !currentAccessToken) {
       return Promise.reject(toApiError(error));
     }
 
@@ -61,7 +60,7 @@ api.interceptors.response.use(
 
     try {
       if (!refreshRequest) {
-        refreshRequest = refreshAccessToken(currentRefreshToken).finally(() => {
+        refreshRequest = refreshAccessToken().finally(() => {
           refreshRequest = null;
         });
       }
