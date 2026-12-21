@@ -4,10 +4,11 @@ import { userService } from "../services/user.service";
 
 export const userProfileQueryKey = ["user", "profile"] as const;
 
-export function useUserProfile() {
+export function useUserProfile(enabled = true) {
   return useQuery({
     queryKey: userProfileQueryKey,
     queryFn: userService.getCurrentUser,
+    enabled,
   });
 }
 

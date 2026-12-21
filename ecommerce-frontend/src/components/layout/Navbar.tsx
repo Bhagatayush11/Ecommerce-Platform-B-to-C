@@ -16,6 +16,10 @@ import { ShoppingBagAnimation } from "../common/ShoppingBagAnimation";
 import { CART_QUERY_KEY } from "../../constants/cart.constants";
 import { ORDERS_QUERY_KEYS } from "../../constants/orders.constants";
 import { useCanAccessCart, useCart } from "../../hooks/useCart";
+import {
+  useUserProfile,
+  userProfileQueryKey,
+} from "../../hooks/useUserProfile";
 import { authService } from "../../services/auth.service";
 import { useAuthStore } from "../../store/auth.store";
 import { toApiError } from "../../utils/api-error";
@@ -40,17 +44,34 @@ export function Navbar({ onSearch }: NavbarProps) {
   const queryClient = useQueryClient();
   const accessToken = useAuthStore((state) => state.accessToken);
   const user = useAuthStore((state) => state.user);
+  const setUser = useAuthStore((state) => state.setUser);
+  const userProfileQuery = useUserProfile(
+    Boolean(accessToken) && !user?.roles?.length && pathname !== "/login",
+  );
   const canAccessCart = useCanAccessCart();
   const cartQuery = useCart();
   const cartItemCount = canAccessCart ? (cartQuery.data?.totalItems ?? 0) : 0;
-  const isAdmin =
-    user?.roles?.some(({ role }) => role.name === "ADMIN") ?? false;
+  const roles = user?.roles?.length
+    ? user.roles
+    : (userProfileQuery.data?.roles ?? []);
+  const isAdmin = roles.some(({ role }) => role.name === "ADMIN");
+  const canAccessOrders =
+    canAccessCart &&
+    !isAdmin &&
+    roles.some(({ role }) => role.name === "USER");
+
+  useEffect(() => {
+    if (accessToken && !user?.roles?.length && userProfileQuery.data) {
+      setUser(userProfileQuery.data);
+    }
+  }, [accessToken, setUser, user?.roles?.length, userProfileQuery.data]);
 
   useEffect(() => {
     if (!accessToken) {
       queryClient.removeQueries({ queryKey: CART_QUERY_KEY });
       queryClient.removeQueries({ queryKey: ORDERS_QUERY_KEYS.customerAll });
       queryClient.removeQueries({ queryKey: ORDERS_QUERY_KEYS.adminAll });
+      queryClient.removeQueries({ queryKey: userProfileQueryKey });
     }
   }, [accessToken, queryClient]);
 
@@ -121,7 +142,7 @@ export function Navbar({ onSearch }: NavbarProps) {
               )}
               {accessToken ? (
                 <div className="hidden items-center gap-1 sm:flex">
-                  {canAccessCart && (
+                  {canAccessOrders && (
                     <Link
                       className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-emerald-100 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200"
                       to="/orders"
@@ -226,7 +247,7 @@ export function Navbar({ onSearch }: NavbarProps) {
               ))}
             {accessToken ? (
               <>
-                {canAccessCart && (
+                {canAccessOrders && (
                   <Link
                     className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 md:hidden"
                     onClick={closeMenu}
