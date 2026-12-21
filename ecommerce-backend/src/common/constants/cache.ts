@@ -2,6 +2,9 @@ export const CACHE_TTL = {
   PRODUCTS: 300,
   CATEGORIES: 600,
   USER_PROFILE: 120,
+  INVENTORY: 120,
+  CART: 120,
+  ORDERS: 60,
 } as const;
 
 export const CACHE_KEYS = {
@@ -24,5 +27,23 @@ export const CACHE_KEYS = {
   },
   users: {
     profile: (userId: string) => `users:profile:${userId}`,
+  },
+  inventory: {
+    list: (queryHash = "default") => `inventory:list:${queryHash}`,
+    detail: (productId: string) => `inventory:product:${productId}`,
+    lowStock: (queryHash = "default") => `inventory:low-stock:${queryHash}`,
+    listPattern: "inventory:list:*",
+    lowStockPattern: "inventory:low-stock:*",
+  },
+  cart: {
+    user: (userId: string) => `cart:user:${userId}`,
+  },
+  orders: {
+    userList: (userId: string, queryHash = "default") =>
+      `orders:user:${userId}:${queryHash}`,
+    userListPattern: (userId: string) => `orders:user:${userId}:*`,
+    detail: (orderId: string) => `orders:detail:${orderId}`,
+    adminList: (queryHash = "default") => `orders:admin:list:${queryHash}`,
+    adminListPattern: "orders:admin:list:*",
   },
 } as const;

@@ -73,6 +73,11 @@ const CategoryManagementPage = lazy(() =>
     default: module.CategoryManagementPage,
   })),
 );
+const InventoryManagementPage = lazy(() =>
+  import("../pages/admin/InventoryManagementPage").then((module) => ({
+    default: module.InventoryManagementPage,
+  })),
+);
 
 function SessionExpirationRedirect() {
   const navigate = useNavigate();
@@ -240,6 +245,26 @@ export function AppRouter() {
                   </Suspense>
                 }
                 path="categories"
+              />
+            </Route>
+            <Route
+              element={
+                <RequireAdmin
+                  requiredPermissions={[ADMIN_PERMISSIONS.INVENTORY_READ]}
+                />
+              }
+            >
+              <Route
+                element={
+                  <Suspense
+                    fallback={
+                      <LoadingState label="Loading inventory management" />
+                    }
+                  >
+                    <InventoryManagementPage />
+                  </Suspense>
+                }
+                path="inventory"
               />
             </Route>
             <Route path="*" element={<NotFoundPage />} />

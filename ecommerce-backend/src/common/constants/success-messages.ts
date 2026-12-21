@@ -83,6 +83,13 @@ export const COUPON_SUCCESS_MESSAGES = {
 
 export const INVENTORY_SUCCESS_MESSAGES = {
   STOCK_UPDATED: "Inventory updated successfully.",
+  LIST_RETRIEVED: "Inventory records retrieved successfully.",
+  RETRIEVED: "Inventory details retrieved successfully.",
+  LOW_STOCK_RETRIEVED: "Low stock inventory retrieved successfully.",
+  HISTORY_RETRIEVED: "Inventory transaction history retrieved successfully.",
+  STOCK_ADDED: "Stock added successfully.",
+  STOCK_REMOVED: "Stock removed successfully.",
+  STOCK_ADJUSTED: "Inventory adjusted successfully.",
 } as const;
 
 export const REVIEW_SUCCESS_MESSAGES = {

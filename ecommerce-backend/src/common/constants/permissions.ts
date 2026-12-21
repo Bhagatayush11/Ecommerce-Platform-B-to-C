@@ -13,6 +13,8 @@ export const PERMISSIONS = {
 
   INVENTORY_READ: "inventory:read",
   INVENTORY_UPDATE: "inventory:update",
+  INVENTORY_ADJUST: "inventory:adjust",
+  INVENTORY_HISTORY_READ: "inventory:history:read",
 
   CATEGORIES_MANAGE: "categories:manage",
   COUPONS_MANAGE: "coupons:manage",
@@ -33,6 +35,8 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionKey, string> = {
   [PERMISSIONS.ORDERS_UPDATE]: "Update orders",
   [PERMISSIONS.INVENTORY_READ]: "View inventory",
   [PERMISSIONS.INVENTORY_UPDATE]: "Update inventory",
+  [PERMISSIONS.INVENTORY_ADJUST]: "Adjust inventory",
+  [PERMISSIONS.INVENTORY_HISTORY_READ]: "View inventory transaction history",
   [PERMISSIONS.CATEGORIES_MANAGE]: "Manage categories",
   [PERMISSIONS.COUPONS_MANAGE]: "Manage coupons",
 };

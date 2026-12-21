@@ -30,6 +30,7 @@ export function AdminDashboardPage() {
   const canManageCategories = permissions.has(
     ADMIN_PERMISSIONS.CATEGORIES_MANAGE,
   );
+  const canReadInventory = permissions.has(ADMIN_PERMISSIONS.INVENTORY_READ);
   const productCounts = useQueries({
     queries: productStatuses.map(({ status }) => ({
       queryKey: ["admin", "dashboard", "products", status],
@@ -161,6 +162,25 @@ export function AdminDashboardPage() {
               </span>
               <span className="mt-1 block text-sm text-slate-600">
                 Create, update, activate, and delete categories.
+              </span>
+            </span>
+            <ArrowRight
+              aria-hidden="true"
+              className="size-5 shrink-0 text-emerald-900 transition-transform group-hover:translate-x-1"
+            />
+          </Link>
+        )}
+        {canReadInventory && (
+          <Link
+            className="group flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            to="/admin/inventory"
+          >
+            <span>
+              <span className="block font-semibold text-slate-950">
+                Inventory management
+              </span>
+              <span className="mt-1 block text-sm text-slate-600">
+                Monitor stock levels, low-stock alerts, and audit history.
               </span>
             </span>
             <ArrowRight

@@ -1,4 +1,4 @@
-import { LayoutDashboard, LogOut, Package, Store, Tags } from "lucide-react";
+import { Boxes, LayoutDashboard, LogOut, Package, Store, Tags } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ADMIN_PERMISSIONS } from "../constants/admin.constants";
@@ -26,6 +26,13 @@ const navigation = [
     end: false,
     permission: ADMIN_PERMISSIONS.CATEGORIES_MANAGE,
     icon: Tags,
+  },
+  {
+    label: "Inventory",
+    to: "/admin/inventory",
+    end: false,
+    permission: ADMIN_PERMISSIONS.INVENTORY_READ,
+    icon: Boxes,
   },
 ] as const;
 

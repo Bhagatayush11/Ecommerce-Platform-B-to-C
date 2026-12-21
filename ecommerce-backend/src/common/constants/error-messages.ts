@@ -79,6 +79,10 @@ export const CART_ERROR_MESSAGES = {
   EMPTY: "Your cart is empty.",
   ITEM_NOT_FOUND: "Cart item not found.",
   NOT_FOUND: "Cart not found.",
+  PRODUCT_NOT_FOUND: "Product not found.",
+  PRODUCT_UNAVAILABLE: "This product is currently unavailable.",
+  INVALID_QUANTITY: "Quantity must be a positive integer.",
+  MAX_QUANTITY_EXCEEDED: "Requested quantity exceeds the maximum allowed per item.",
   INSUFFICIENT_STOCK: "There is not enough stock to fulfill this cart.",
 } as const;
 
@@ -89,8 +93,16 @@ export const WISHLIST_ERROR_MESSAGES = {
 
 export const ORDER_ERROR_MESSAGES = {
   CANNOT_BE_CANCELLED: "This order can no longer be cancelled.",
+  ALREADY_CANCELLED: "This order has already been cancelled.",
+  EMPTY_CART: "Cannot place an order with an empty cart.",
   ITEM_NOT_FOUND: "Order item not found.",
   NOT_FOUND: "Order not found.",
+  SHIPPING_ADDRESS_NOT_FOUND: "Shipping address not found.",
+  BILLING_ADDRESS_NOT_FOUND: "Billing address not found.",
+  PRODUCT_UNAVAILABLE: "One or more items in your cart are unavailable.",
+  INSUFFICIENT_STOCK: "One or more items in your cart have insufficient stock.",
+  INVALID_STATUS_TRANSITION: "The requested order status transition is not allowed.",
+  INVALID_DATE_RANGE: "The start date must be on or before the end date.",
   PAYMENT_REQUIRED: "Payment is required before this order can be confirmed.",
 } as const;
 
@@ -109,7 +121,14 @@ export const COUPON_ERROR_MESSAGES = {
 
 export const INVENTORY_ERROR_MESSAGES = {
   INSUFFICIENT_STOCK: "There is not enough stock available.",
+  INSUFFICIENT_RESERVED_STOCK:
+    "There is not enough reserved stock to release.",
   NOT_FOUND: "Inventory record not found.",
+  PRODUCT_NOT_FOUND: "Product not found.",
+  INVALID_QUANTITY: "Quantity must be a positive integer.",
+  INVALID_ADJUSTMENT: "Adjustment must be a non-zero integer.",
+  NEGATIVE_STOCK: "Stock cannot become negative.",
+  INVALID_DATE_RANGE: "The start date must be on or before the end date.",
 } as const;
 
 export const REVIEW_ERROR_MESSAGES = {
