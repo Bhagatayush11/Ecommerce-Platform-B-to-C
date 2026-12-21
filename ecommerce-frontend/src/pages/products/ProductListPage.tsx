@@ -23,7 +23,6 @@ import { toApiError } from "../../utils/api-error";
 
 const PAGE_SIZE = 12;
 const DEFAULT_FILTERS: ProductFiltersValues = {
-  search: "",
   categoryId: "",
   brand: "",
   minPrice: "",
@@ -67,7 +66,6 @@ function formValuesFromParams(
   const categoryId = parsePositiveInteger(params.get("categoryId"));
 
   return {
-    search: params.get("search") ?? "",
     categoryId: categoryId ? String(categoryId) : "",
     brand: params.get("brand") ?? "",
     minPrice: params.get("minPrice") ?? "",
@@ -161,7 +159,7 @@ export function ProductListPage() {
     next.set("sortBy", values.sortBy);
     next.set("sortOrder", values.sortOrder);
 
-    const search = values.search.trim();
+    const search = searchParams.get("search")?.trim();
     const brand = values.brand.trim();
     if (search) next.set("search", search);
     if (values.categoryId) next.set("categoryId", values.categoryId);
@@ -317,17 +315,10 @@ export function ProductListPage() {
             </div>
           )}
           <form
-            className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            className="grid grid-cols-1 items-start gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4"
             noValidate
             onSubmit={handleSubmit(applyFilters)}
           >
-            <TextInput
-              autoComplete="off"
-              error={errors.search?.message}
-              label="Search products"
-              placeholder="Name or SKU"
-              {...register("search")}
-            />
             <div className="grid gap-1.5">
               <label
                 className="text-sm font-medium text-slate-800"
@@ -357,29 +348,20 @@ export function ProductListPage() {
               placeholder="Enter brand"
               {...register("brand")}
             />
-            <fieldset className="grid gap-1.5">
-              <legend className="text-sm font-medium text-slate-800">
-                Price range (INR)
-              </legend>
-              <div className="grid grid-cols-2 gap-2">
-                <TextInput
-                  aria-label="Minimum price"
-                  error={errors.minPrice?.message}
-                  inputMode="decimal"
-                  label="Minimum"
-                  placeholder="Min"
-                  {...register("minPrice")}
-                />
-                <TextInput
-                  aria-label="Maximum price"
-                  error={errors.maxPrice?.message}
-                  inputMode="decimal"
-                  label="Maximum"
-                  placeholder="Max"
-                  {...register("maxPrice")}
-                />
-              </div>
-            </fieldset>
+            <TextInput
+              error={errors.minPrice?.message}
+              inputMode="decimal"
+              label="Minimum price (INR)"
+              placeholder="Min"
+              {...register("minPrice")}
+            />
+            <TextInput
+              error={errors.maxPrice?.message}
+              inputMode="decimal"
+              label="Maximum price (INR)"
+              placeholder="Max"
+              {...register("maxPrice")}
+            />
             <div className="grid gap-1.5">
               <label
                 className="text-sm font-medium text-slate-800"
@@ -414,7 +396,7 @@ export function ProductListPage() {
                 <option value="asc">Ascending</option>
               </select>
             </div>
-            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-800">
+            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-800 sm:col-span-2 lg:col-span-2">
               <input
                 className="size-4 rounded border-slate-300 accent-emerald-900 focus:ring-emerald-800"
                 type="checkbox"
@@ -422,7 +404,7 @@ export function ProductListPage() {
               />
               Featured products only
             </label>
-            <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
+            <div className="col-span-full flex flex-wrap gap-2">
               <Button type="submit">Apply filters</Button>
               <Button
                 className="gap-2"

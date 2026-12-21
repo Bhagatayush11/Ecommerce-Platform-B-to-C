@@ -3,15 +3,16 @@ import {
   LayoutDashboard,
   Menu,
   Package,
-  ShoppingBag,
+  Store,
   ShoppingCart,
   UserRound,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Button } from "../common/Button";
 import { SearchBar } from "../common/SearchBar";
+import { ShoppingBagAnimation } from "../common/ShoppingBagAnimation";
 import { CART_QUERY_KEY } from "../../constants/cart.constants";
 import { ORDERS_QUERY_KEYS } from "../../constants/orders.constants";
 import { useCanAccessCart, useCart } from "../../hooks/useCart";
@@ -33,6 +34,9 @@ export function Navbar({ onSearch }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const { pathname } = useLocation();
+  const showStoreNavigation = pathname === "/";
+  const isDashboard = pathname.startsWith("/dashboard");
   const queryClient = useQueryClient();
   const accessToken = useAuthStore((state) => state.accessToken);
   const user = useAuthStore((state) => state.user);
@@ -82,7 +86,7 @@ export function Navbar({ onSearch }: NavbarProps) {
               to="/"
             >
               <span className="flex size-10 items-center justify-center rounded-full bg-emerald-200 text-emerald-950">
-                <ShoppingBag aria-hidden="true" className="size-5" />
+                <ShoppingBagAnimation className="size-7" />
               </span>
               <span className="text-xl font-bold tracking-tight">Market</span>
             </Link>
@@ -136,13 +140,20 @@ export function Navbar({ onSearch }: NavbarProps) {
                   {isAdmin && (
                     <Link
                       className="hidden min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-emerald-100 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 lg:inline-flex"
-                      to="/dashboard"
+                      to={isDashboard ? "/" : "/dashboard"}
                     >
-                      <LayoutDashboard
-                        aria-hidden="true"
-                        className="size-[17px]"
-                      />
-                      <span>Dashboard</span>
+                      {isDashboard ? (
+                        <Store
+                          aria-hidden="true"
+                          className="size-[17px]"
+                        />
+                      ) : (
+                        <LayoutDashboard
+                          aria-hidden="true"
+                          className="size-[17px]"
+                        />
+                      )}
+                      <span>{isDashboard ? "Storefront" : "Dashboard"}</span>
                     </Link>
                   )}
                   <button
@@ -196,23 +207,23 @@ export function Navbar({ onSearch }: NavbarProps) {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-
         <nav
           aria-label="Primary navigation"
-          className={`${menuOpen ? "block" : "hidden"} border-t border-slate-100 md:block`}
+          className={`${menuOpen ? "block" : "hidden"} ${showStoreNavigation ? "md:block" : "md:hidden"} border-t border-slate-100`}
           id="primary-navigation"
         >
           <div className="flex flex-col gap-1 py-2 md:flex-row md:items-center md:justify-center md:gap-10 md:py-0">
-            {navigationLinks.map((item) => (
-              <Link
-                className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 md:rounded-none md:px-0 md:py-4"
-                key={item.label}
-                onClick={closeMenu}
-                to={item.to}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {showStoreNavigation &&
+              navigationLinks.map((item) => (
+                <Link
+                  className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 md:rounded-none md:px-0 md:py-4"
+                  key={item.label}
+                  onClick={closeMenu}
+                  to={item.to}
+                >
+                  {item.label}
+                </Link>
+              ))}
             {accessToken ? (
               <>
                 {canAccessCart && (
@@ -237,10 +248,17 @@ export function Navbar({ onSearch }: NavbarProps) {
                   <Link
                     className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 md:hidden"
                     onClick={closeMenu}
-                    to="/dashboard"
+                    to={isDashboard ? "/" : "/dashboard"}
                   >
-                    <LayoutDashboard aria-hidden="true" className="size-4" />
-                    Dashboard
+                    {isDashboard ? (
+                      <Store aria-hidden="true" className="size-4" />
+                    ) : (
+                      <LayoutDashboard
+                        aria-hidden="true"
+                        className="size-4"
+                      />
+                    )}
+                    {isDashboard ? "Storefront" : "Dashboard"}
                   </Link>
                 )}
                 <Button

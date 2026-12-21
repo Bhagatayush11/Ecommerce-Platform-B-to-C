@@ -1,12 +1,12 @@
-import { ShoppingBag } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CART_MESSAGES } from "../../constants/cart.constants";
+import { ShoppingBagAnimation } from "../common/ShoppingBagAnimation";
 
 export function CartEmptyState() {
   return (
     <div className="flex flex-col items-center rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center sm:py-20">
       <span className="flex size-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-900">
-        <ShoppingBag aria-hidden="true" className="size-7" strokeWidth={1.6} />
+        <ShoppingBagAnimation className="size-10" />
       </span>
       <h2 className="mt-5 text-xl font-semibold tracking-tight text-slate-950">
         {CART_MESSAGES.EMPTY_TITLE}

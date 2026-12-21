@@ -1,5 +1,6 @@
-import { ArrowUp, ShoppingBag } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { Link } from "react-router-dom";
+import { ShoppingBagAnimation } from "../common/ShoppingBagAnimation";
 
 const currentYear = new Date().getFullYear();
 
@@ -21,7 +22,7 @@ export function Footer() {
               to="/"
             >
               <span className="flex size-10 items-center justify-center rounded-full bg-emerald-200 text-emerald-950">
-                <ShoppingBag aria-hidden="true" className="size-5" />
+                <ShoppingBagAnimation className="size-7" />
               </span>
               <span className="text-xl font-bold tracking-tight">Market</span>
             </Link>

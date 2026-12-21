@@ -1,4 +1,4 @@
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CategoryGrid, CategoryGridSkeleton } from "../../components/categories/CategoryGrid";
 import { DeliveryAnimation } from "../../components/common/DeliveryAnimation";
@@ -69,13 +69,9 @@ export function HomePage() {
           aria-hidden="true"
           className="absolute -right-16 -top-24 size-[22rem] rounded-full border border-white/10"
         />
-        <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.2fr_0.8fr] lg:px-8 lg:py-24">
+        <div className="mx-auto grid w-full max-w-7xl items-start gap-10 px-4 py-12 sm:px-6 sm:py-14 lg:grid-cols-[1.2fr_0.8fr] lg:px-8 lg:py-16">
           <div className="relative z-10 max-w-2xl">
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-emerald-100">
-              <Sparkles aria-hidden="true" className="size-3.5" />
-              A thoughtful way to shop
-            </p>
-            <h1 className="mt-6 text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
+            <h1 className="text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
               Find something{" "}
               <span className="text-emerald-200">you’ll love.</span>
             </h1>
@@ -101,7 +97,7 @@ export function HomePage() {
           </div>
           <div className="relative flex min-h-64 items-center justify-center">
             <div className="absolute size-64 rounded-full bg-emerald-800/70 blur-3xl" />
-            <div className="relative mx-auto aspect-square w-full max-w-[32rem]">
+            <div className="relative mx-auto aspect-square w-full max-w-[24rem]">
               <DeliveryAnimation />
             </div>
           </div>

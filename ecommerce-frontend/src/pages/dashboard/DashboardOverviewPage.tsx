@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Boxes, CircleDollarSign, FolderTree } from "lucide-react";
+import { ArrowRight, Boxes, FolderTree, IndianRupee } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ADMIN_PERMISSIONS } from "../../constants/admin.constants";
 import { categoryService } from "../../services/category.service";
@@ -15,7 +15,7 @@ const productStatuses: Array<{
   icon: typeof Boxes;
 }> = [
   { status: "ACTIVE", label: "Active products", icon: Boxes },
-  { status: "DRAFT", label: "Draft products", icon: CircleDollarSign },
+  { status: "DRAFT", label: "Draft products", icon: IndianRupee },
   { status: "ARCHIVED", label: "Archived products", icon: FolderTree },
 ];
 

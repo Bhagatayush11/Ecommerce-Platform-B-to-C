@@ -18,7 +18,7 @@ export function Toast({ message, onDismiss }: ToastProps) {
   return (
     <div
       aria-live="polite"
-      className="fixed top-4 right-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm items-start gap-3 rounded-2xl border border-emerald-200 bg-white p-4 shadow-xl shadow-slate-950/10"
+      className="fixed right-4 bottom-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm items-start gap-3 rounded-2xl border border-emerald-200 bg-white p-4 shadow-xl shadow-slate-950/10"
       role="status"
     >
       <CheckCircle2

@@ -1,6 +1,6 @@
-import { ShoppingBag } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { ShoppingBagAnimation } from "../../components/common/ShoppingBagAnimation";
 
 interface AuthPageShellProps {
   eyebrow: string;
@@ -22,7 +22,7 @@ export function AuthPageShell({
           className="mb-7 inline-flex items-center gap-2 rounded-lg text-sm font-semibold text-slate-700 transition hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
           to="/"
         >
-          <ShoppingBag aria-hidden="true" className="size-5 text-emerald-800" />
+          <ShoppingBagAnimation className="size-6" />
           Back to Market
         </Link>
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-900/5 sm:p-8">

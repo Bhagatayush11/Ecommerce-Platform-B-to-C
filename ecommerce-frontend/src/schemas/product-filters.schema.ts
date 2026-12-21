@@ -14,7 +14,6 @@ function moneyInCents(value: string) {
 
 export const productFiltersSchema = z
   .object({
-    search: z.string().max(100, "Search must be 100 characters or fewer."),
     categoryId: z.string().regex(/^(?:|[1-9]\d*)$/, "Choose a valid category."),
     brand: z.string().max(100, "Brand must be 100 characters or fewer."),
     minPrice: moneyFilter,

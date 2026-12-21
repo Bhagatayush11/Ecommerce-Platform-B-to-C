@@ -1,13 +1,13 @@
-import { ImageOff, ShoppingCart } from "lucide-react";
+import { ArrowRight, ImageOff, ShoppingCart } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { AddToCartAnimation } from "../../components/cart/AddToCartAnimation";
 import { CartQuantityControl } from "../../components/cart/CartQuantityControl";
 import { Button } from "../../components/common/Button";
 import { ErrorMessage } from "../../components/common/ErrorMessage";
 import { LoadingState } from "../../components/common/LoadingState";
-import { Toast } from "../../components/common/Toast";
-import { CART_CONSTANTS, CART_MESSAGES } from "../../constants/cart.constants";
-import { useAddToCart, useCanAccessCart } from "../../hooks/useCart";
+import { CART_CONSTANTS } from "../../constants/cart.constants";
+import { useAddToCart, useCanAccessCart, useCart } from "../../hooks/useCart";
 import { useProductBySlug } from "../../hooks/useProducts";
 import { useAuthStore } from "../../store/auth.store";
 import { formatPrice } from "../../utils/format-price";
@@ -19,6 +19,7 @@ export function ProductDetailPage() {
   const location = useLocation();
   const accessToken = useAuthStore((state) => state.accessToken);
   const canAccessCart = useCanAccessCart();
+  const cartQuery = useCart();
   const addToCart = useAddToCart();
   const product = useProductBySlug(slug);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
@@ -27,7 +28,7 @@ export function ProductDetailPage() {
     CART_CONSTANTS.MIN_ITEM_QUANTITY,
   );
   const [cartError, setCartError] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showCartAnimation, setShowCartAnimation] = useState(false);
 
   async function handleAddToCart(productId: string) {
     setCartError(null);
@@ -46,7 +47,7 @@ export function ProductDetailPage() {
 
     try {
       await addToCart.mutateAsync({ productId, quantity });
-      setToastMessage(CART_MESSAGES.ITEM_ADDED);
+      setShowCartAnimation(true);
     } catch (error) {
       setCartError(toApiError(error).message);
     }
@@ -78,6 +79,10 @@ export function ProductDetailPage() {
   }
 
   const item = product.data;
+  const isInCart =
+    canAccessCart &&
+    (cartQuery.data?.items.some((cartItem) => cartItem.productId === item.id) ??
+      false);
   const images =
     item.images.length > 0
       ? item.images
@@ -229,36 +234,41 @@ export function ProductDetailPage() {
           {(!accessToken || canAccessCart) && (
             <div className="mt-6 space-y-3">
               <div className="flex flex-wrap items-center gap-3">
-                <CartQuantityControl
-                  disabled={addToCart.isPending}
-                  itemName={item.name}
-                  onChange={setQuantity}
-                  quantity={quantity}
-                />
-                <Button
-                  loading={addToCart.isPending}
-                  onClick={() => void handleAddToCart(item.id)}
-                  size="md"
-                >
-                  <ShoppingCart aria-hidden="true" className="size-4" />
-                  <span>Add to Cart</span>
-                </Button>
-                {toastMessage && (
+                {isInCart ? (
                   <Link
-                    className="text-sm font-semibold text-emerald-900 underline-offset-4 hover:underline"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                     to="/cart"
                   >
-                    View cart
+                    <ShoppingCart aria-hidden="true" className="size-4" />
+                    <span>Go to Cart</span>
+                    <ArrowRight aria-hidden="true" className="size-4" />
                   </Link>
+                ) : (
+                  <>
+                    <CartQuantityControl
+                      disabled={addToCart.isPending}
+                      itemName={item.name}
+                      onChange={setQuantity}
+                      quantity={quantity}
+                    />
+                    <Button
+                      loading={addToCart.isPending}
+                      onClick={() => void handleAddToCart(item.id)}
+                      size="md"
+                    >
+                      <ShoppingCart aria-hidden="true" className="size-4" />
+                      <span>Add to Cart</span>
+                    </Button>
+                  </>
                 )}
               </div>
               {cartError && <ErrorMessage message={cartError} />}
             </div>
           )}
 
-          <Toast
-            message={toastMessage}
-            onDismiss={() => setToastMessage(null)}
+          <AddToCartAnimation
+            onComplete={() => setShowCartAnimation(false)}
+            open={showCartAnimation}
           />
 
           <div className="mt-7 border-y border-slate-200 py-5">
