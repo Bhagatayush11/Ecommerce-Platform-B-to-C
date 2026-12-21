@@ -67,7 +67,8 @@ export const refreshTokenSchema = z
     refreshToken: z
       .string()
       .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
-      .max(VALIDATION_LIMITS.REFRESH_TOKEN_MAX_LENGTH),
+      .max(VALIDATION_LIMITS.REFRESH_TOKEN_MAX_LENGTH)
+      .optional(),
   })
   .strict();
 

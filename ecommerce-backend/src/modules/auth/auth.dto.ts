@@ -9,6 +9,8 @@ export interface AuthSessionDTO {
   expiresIn: number;
 }
 
+export type AuthSessionResponseDTO = Omit<AuthSessionDTO, "refreshToken">;
+
 export function toAuthSessionDTO(
   user: UserResponseDTO,
   accessToken: string,
@@ -21,5 +23,16 @@ export function toAuthSessionDTO(
     refreshToken,
     tokenType: APP_CONSTANTS.BEARER_TOKEN_TYPE,
     expiresIn,
+  };
+}
+
+export function toAuthSessionResponseDTO(
+  session: AuthSessionDTO,
+): AuthSessionResponseDTO {
+  return {
+    user: session.user,
+    accessToken: session.accessToken,
+    tokenType: session.tokenType,
+    expiresIn: session.expiresIn,
   };
 }

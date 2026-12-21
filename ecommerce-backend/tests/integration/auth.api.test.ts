@@ -29,6 +29,28 @@ function getStringField(value: unknown, key: string): string {
   return field;
 }
 
+function getRefreshCookie(response: {
+  headers: { "set-cookie"?: string[] | string };
+}): string {
+  const cookies = response.headers["set-cookie"];
+  const cookie = (Array.isArray(cookies) ? cookies : [cookies]).find(
+    (value) => value?.startsWith("ecommerce_refresh_token="),
+  );
+  if (!cookie) throw new Error("Expected an HttpOnly refresh-token cookie");
+  return cookie.split(";")[0];
+}
+
+function getSetCookieHeader(response: {
+  headers: { "set-cookie"?: string[] | string };
+}): string {
+  const cookies = response.headers["set-cookie"];
+  return Array.isArray(cookies) ? cookies.join(";") : (cookies ?? "");
+}
+
+function getCookieValue(cookie: string): string {
+  return cookie.slice(cookie.indexOf("=") + 1);
+}
+
 function makeRegistration(
   email: string,
   phone = `+1555${randomUUID().replace(/\D/g, "").slice(0, 7)}`,
@@ -65,7 +87,7 @@ describe("Auth API", () => {
     }
   });
 
-  apiTest("registers a user and returns a safe user plus tokens", async () => {
+  apiTest("registers a user and sets an HttpOnly refresh-token cookie", async () => {
     const email = `auth-register-${randomUUID()}@example.test`;
     const response = await register(email);
 
@@ -77,7 +99,14 @@ describe("Auth API", () => {
     });
     expect(response.body.user).not.toHaveProperty("passwordHash");
     expect(getStringField(response.body, "accessToken")).not.toBe("");
-    expect(getStringField(response.body, "refreshToken")).not.toBe("");
+    expect(response.body).not.toHaveProperty("refreshToken");
+    const cookieHeaders = getSetCookieHeader(response);
+    expect(getRefreshCookie(response)).toMatch(
+      /^ecommerce_refresh_token=[^;]+$/,
+    );
+    expect(cookieHeaders).toMatch(/HttpOnly/i);
+    expect(cookieHeaders).toMatch(/Path=\/api\/auth/i);
+    expect(cookieHeaders).toMatch(/SameSite=Lax/i);
     expect(response.body).toMatchObject({
       tokenType: "Bearer",
       expiresIn: expect.any(Number),
@@ -124,19 +153,23 @@ describe("Auth API", () => {
   apiTest("rotates refresh tokens and rejects reuse", async () => {
     const email = `auth-refresh-${randomUUID()}@example.test`;
     const registration = await register(email);
-    const initialToken = getStringField(registration.body, "refreshToken");
+    const initialCookie = getRefreshCookie(registration);
 
     const app = createApp(getTestPrisma());
     const refreshed = await request(app)
       .post("/api/auth/refresh")
-      .send({ refreshToken: initialToken });
+      .set("Cookie", initialCookie)
+      .send({});
+    const rotatedCookie = getRefreshCookie(refreshed);
     const reused = await request(app)
       .post("/api/auth/refresh")
-      .send({ refreshToken: initialToken });
+      .set("Cookie", initialCookie)
+      .send({});
 
     expect(refreshed.status).toBe(200);
-    expect(getStringField(refreshed.body, "refreshToken")).not.toBe(
-      initialToken,
+    expect(refreshed.body).not.toHaveProperty("refreshToken");
+    expect(getCookieValue(rotatedCookie)).not.toBe(
+      getCookieValue(initialCookie),
     );
     expect(reused.status).toBe(401);
   });
@@ -144,17 +177,20 @@ describe("Auth API", () => {
   apiTest("revokes refresh tokens on logout", async () => {
     const email = `auth-logout-${randomUUID()}@example.test`;
     const registration = await register(email);
-    const refreshToken = getStringField(registration.body, "refreshToken");
+    const refreshCookie = getRefreshCookie(registration);
     const app = createApp(getTestPrisma());
 
     const logout = await request(app)
       .post("/api/auth/logout")
-      .send({ refreshToken });
+      .set("Cookie", refreshCookie)
+      .send({});
     const refresh = await request(app)
       .post("/api/auth/refresh")
-      .send({ refreshToken });
+      .set("Cookie", refreshCookie)
+      .send({});
 
     expect(logout.status).toBe(204);
+    expect(getSetCookieHeader(logout)).toMatch(/Expires=/i);
     expect(refresh.status).toBe(401);
   });
 });

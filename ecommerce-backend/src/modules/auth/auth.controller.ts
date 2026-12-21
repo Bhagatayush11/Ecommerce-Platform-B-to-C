@@ -1,4 +1,8 @@
 import { NextFunction, Request, Response } from "express";
+import { AppError } from "../../common/errors/app-error";
+import { unauthorized } from "../../common/errors/http-errors";
+import { AUTH_ERROR_MESSAGES, HTTP_STATUS } from "../../common/constants";
+import { env } from "../../config/env";
 import { AuthService } from "./auth.service";
 import {
   LoginInput,
@@ -6,7 +10,65 @@ import {
   RegisterInput,
 } from "./auth.validation";
 import { AuthRequestMetadata } from "./auth.types";
-import { HTTP_STATUS } from "../../common/constants";
+import {
+  AuthSessionDTO,
+  toAuthSessionResponseDTO,
+} from "./auth.dto";
+
+const REFRESH_TOKEN_COOKIE_NAME = "ecommerce_refresh_token";
+const REFRESH_TOKEN_COOKIE_PATH = "/api/auth";
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+function getRefreshTokenCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: REFRESH_TOKEN_COOKIE_PATH,
+  };
+}
+
+function getRefreshToken(req: Request, bodyToken?: string): string | undefined {
+  const cookieHeader = req.headers.cookie;
+  if (cookieHeader) {
+    for (const cookie of cookieHeader.split(";")) {
+      const separatorIndex = cookie.indexOf("=");
+      if (separatorIndex < 0) continue;
+
+      const name = cookie.slice(0, separatorIndex).trim();
+      const value = cookie.slice(separatorIndex + 1).trim();
+      if (name === REFRESH_TOKEN_COOKIE_NAME && value) return value;
+    }
+  }
+
+  return bodyToken;
+}
+
+function setSessionResponse(
+  res: Response,
+  statusCode: number,
+  session: AuthSessionDTO,
+) {
+  res.cookie(REFRESH_TOKEN_COOKIE_NAME, session.refreshToken, {
+    ...getRefreshTokenCookieOptions(),
+    maxAge: env.REFRESH_TOKEN_TTL_DAYS * DAY_IN_MS,
+  });
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(statusCode).json(toAuthSessionResponseDTO(session));
+}
+
+function clearRefreshTokenCookie(res: Response) {
+  res.clearCookie(
+    REFRESH_TOKEN_COOKIE_NAME,
+    getRefreshTokenCookieOptions(),
+  );
+}
+
+function clearCookieForUnauthorizedError(res: Response, error: unknown) {
+  if (error instanceof AppError && error.statusCode === HTTP_STATUS.UNAUTHORIZED) {
+    clearRefreshTokenCookie(res);
+  }
+}
 
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
@@ -21,9 +83,11 @@ export class AuthController {
   register = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const input = req.body as RegisterInput;
-      res
-        .status(HTTP_STATUS.CREATED)
-        .json(await this.auth.register(input, this.getRequestMetadata(req)));
+      const session = await this.auth.register(
+        input,
+        this.getRequestMetadata(req),
+      );
+      setSessionResponse(res, HTTP_STATUS.CREATED, session);
     } catch (error) {
       next(error);
     }
@@ -32,9 +96,11 @@ export class AuthController {
   login = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const input = req.body as LoginInput;
-      res
-        .status(HTTP_STATUS.OK)
-        .json(await this.auth.login(input, this.getRequestMetadata(req)));
+      const session = await this.auth.login(
+        input,
+        this.getRequestMetadata(req),
+      );
+      setSessionResponse(res, HTTP_STATUS.OK, session);
     } catch (error) {
       next(error);
     }
@@ -43,15 +109,16 @@ export class AuthController {
   refresh = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { refreshToken } = req.body as RefreshTokenInput;
-      res
-        .status(HTTP_STATUS.OK)
-        .json(
-          await this.auth.refresh(
-            refreshToken,
-            this.getRequestMetadata(req),
-          ),
-        );
+      const token = getRefreshToken(req, refreshToken);
+      if (!token) throw unauthorized(AUTH_ERROR_MESSAGES.INVALID_REFRESH_TOKEN);
+
+      const session = await this.auth.refresh(
+        token,
+        this.getRequestMetadata(req),
+      );
+      setSessionResponse(res, HTTP_STATUS.OK, session);
     } catch (error) {
+      clearCookieForUnauthorizedError(res, error);
       next(error);
     }
   };
@@ -59,9 +126,12 @@ export class AuthController {
   logout = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { refreshToken } = req.body as RefreshTokenInput;
-      await this.auth.logout(refreshToken);
+      const token = getRefreshToken(req, refreshToken);
+      if (token) await this.auth.logout(token);
+      clearRefreshTokenCookie(res);
       res.status(HTTP_STATUS.NO_CONTENT).send();
     } catch (error) {
+      clearCookieForUnauthorizedError(res, error);
       next(error);
     }
   };

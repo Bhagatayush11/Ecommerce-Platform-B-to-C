@@ -466,7 +466,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         operationId: "registerUser",
         summary: "Register a user",
         description:
-          "Creates a USER account and returns access and refresh tokens.",
+          "Creates a USER account, returns a short-lived access token, and sets an HttpOnly refresh-token cookie.",
         requestBody: {
           required: true,
           content: {
@@ -484,7 +484,13 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
         responses: {
           "201": {
-            description: "User registered.",
+            description: "User registered; an HttpOnly refresh-token cookie is set.",
+            headers: {
+              "Set-Cookie": {
+                description: "HttpOnly refresh-token cookie.",
+                schema: { type: "string" },
+              },
+            },
             content: {
               "application/json": { schema: ref("AuthSession") },
             },
@@ -501,7 +507,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         operationId: "loginUser",
         summary: "Log in",
         description:
-          "Authenticates with exactly one identifier: email or phone, plus password.",
+          "Authenticates with exactly one identifier: email or phone, plus password. Returns a short-lived access token and sets an HttpOnly refresh-token cookie.",
         requestBody: {
           required: true,
           content: {
@@ -528,7 +534,13 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
         responses: {
           "200": {
-            description: "Login successful.",
+            description: "Login successful; an HttpOnly refresh-token cookie is set.",
+            headers: {
+              "Set-Cookie": {
+                description: "HttpOnly refresh-token cookie.",
+                schema: { type: "string" },
+              },
+            },
             content: {
               "application/json": { schema: ref("AuthSession") },
             },
@@ -545,7 +557,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
         operationId: "refreshSession",
         summary: "Refresh tokens",
         description:
-          "Rotates a valid refresh token. The previous token is revoked and cannot be reused.",
+          "Rotates the HttpOnly refresh-token cookie (or an optional refreshToken request field) and returns a new short-lived access token. The previous token is revoked and cannot be reused.",
         requestBody: {
           required: true,
           content: {
@@ -557,7 +569,13 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
         responses: {
           "200": {
-            description: "New access and refresh tokens.",
+            description: "Access token refreshed and refresh-token cookie rotated.",
+            headers: {
+              "Set-Cookie": {
+                description: "Rotated HttpOnly refresh-token cookie.",
+                schema: { type: "string" },
+              },
+            },
             content: {
               "application/json": { schema: ref("AuthSession") },
             },
@@ -573,7 +591,8 @@ export const swaggerDocument: OpenAPIV3.Document = {
         tags: ["Auth"],
         operationId: "logoutUser",
         summary: "Log out",
-        description: "Revokes the supplied refresh token.",
+        description:
+          "Revokes the refresh-token cookie (or supplied refreshToken body field) and clears the cookie.",
         requestBody: {
           required: true,
           content: {
@@ -584,7 +603,15 @@ export const swaggerDocument: OpenAPIV3.Document = {
           },
         },
         responses: {
-          "204": { description: "Refresh token revoked." },
+          "204": {
+            description: "Refresh token revoked and cookie cleared.",
+            headers: {
+              "Set-Cookie": {
+                description: "Expired refresh-token cookie.",
+                schema: { type: "string" },
+              },
+            },
+          },
           "400": responseRef("BadRequest"),
           "401": responseRef("Unauthorized"),
           "500": responseRef("InternalServerError"),
@@ -1412,16 +1439,12 @@ export const swaggerDocument: OpenAPIV3.Document = {
       },
       AuthSession: {
         type: "object",
-        required: ["user", "accessToken", "refreshToken", "tokenType", "expiresIn"],
+        required: ["user", "accessToken", "tokenType", "expiresIn"],
         properties: {
           user: ref("User"),
           accessToken: {
             type: "string",
             description: "Short-lived JWT access token.",
-          },
-          refreshToken: {
-            type: "string",
-            description: "Opaque refresh token; store securely.",
           },
           tokenType: {
             type: "string",
@@ -1512,7 +1535,6 @@ export const swaggerDocument: OpenAPIV3.Document = {
       RefreshTokenRequest: {
         type: "object",
         additionalProperties: false,
-        required: ["refreshToken"],
         properties: {
           refreshToken: {
             type: "string",

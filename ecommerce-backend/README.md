@@ -59,6 +59,12 @@ The application uses the `USER` and `ADMIN` roles. Successful login, refresh,
 and logout messages use the assigned role. The shared login endpoint is
 `POST /api/auth/login`.
 
+Login and registration return a short-lived access token and set the rotating
+refresh token as an `HttpOnly`, `SameSite=Lax` cookie scoped to `/api/auth`.
+The cookie is marked `Secure` in production. Refresh requests rotate the
+cookie; logout revokes the token and clears it. Refresh tokens are not returned
+in JSON responses.
+
 Existing databases with role records outside `USER` and `ADMIN` require an
 explicitly approved, data-preserving role migration before they can satisfy the
 two-role requirement. Application changes do not rewrite stored role data.
