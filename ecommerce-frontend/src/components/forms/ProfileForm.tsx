@@ -29,7 +29,6 @@ export function ProfileForm({ onSave, user }: ProfileFormProps) {
       firstName: user.firstName,
       lastName: user.lastName ?? "",
       phone: user.phone ?? "",
-      avatarUrl: user.avatarUrl ?? "",
     },
   });
 
@@ -38,7 +37,6 @@ export function ProfileForm({ onSave, user }: ProfileFormProps) {
       firstName: user.firstName,
       lastName: user.lastName ?? "",
       phone: user.phone ?? "",
-      avatarUrl: user.avatarUrl ?? "",
     });
   }, [reset, user]);
 
@@ -49,7 +47,6 @@ export function ProfileForm({ onSave, user }: ProfileFormProps) {
         firstName: values.firstName.trim(),
         lastName: values.lastName.trim() || null,
         phone: values.phone.trim() || null,
-        avatarUrl: values.avatarUrl.trim() || null,
       });
     } catch (error) {
       setApiError(toApiError(error).message);
@@ -96,16 +93,6 @@ export function ProfileForm({ onSave, user }: ProfileFormProps) {
         type="tel"
         {...register("phone")}
       />
-      <div className="sm:col-span-2">
-        <TextInput
-          autoComplete="url"
-          error={errors.avatarUrl?.message}
-          hint="Optional image URL. The backend does not provide avatar uploads."
-          label="Profile image URL"
-          type="url"
-          {...register("avatarUrl")}
-        />
-      </div>
       <div className="flex flex-wrap gap-3 sm:col-span-2">
         <Button loading={isSubmitting} type="submit">
           Save profile
