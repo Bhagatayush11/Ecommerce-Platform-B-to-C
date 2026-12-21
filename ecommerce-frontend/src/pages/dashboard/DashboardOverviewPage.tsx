@@ -19,7 +19,7 @@ const productStatuses: Array<{
   { status: "ARCHIVED", label: "Archived products", icon: FolderTree },
 ];
 
-export function AdminDashboardPage() {
+export function DashboardOverviewPage() {
   const user = useAuthStore((state) => state.user);
   const permissions = new Set(
     (user?.roles ?? []).flatMap(({ role }) =>
@@ -64,7 +64,7 @@ export function AdminDashboardPage() {
     <div className="grid gap-8">
       <section>
         <p className="text-xs font-bold tracking-[0.18em] text-emerald-800 uppercase">
-          Administration
+          Dashboard
         </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
           Overview
@@ -135,7 +135,7 @@ export function AdminDashboardPage() {
         {canReadProducts && (
           <Link
             className="group flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-            to="/admin/products"
+            to="/dashboard/products"
           >
             <span>
               <span className="block font-semibold text-slate-950">
@@ -154,7 +154,7 @@ export function AdminDashboardPage() {
         {canManageCategories && (
           <Link
             className="group flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-            to="/admin/categories"
+            to="/dashboard/categories"
           >
             <span>
               <span className="block font-semibold text-slate-950">
@@ -173,7 +173,7 @@ export function AdminDashboardPage() {
         {canReadInventory && (
           <Link
             className="group flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-            to="/admin/inventory"
+            to="/dashboard/inventory"
           >
             <span>
               <span className="block font-semibold text-slate-950">

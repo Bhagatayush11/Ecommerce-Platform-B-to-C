@@ -26,7 +26,7 @@ import { useAuthStore } from "../../store/auth.store";
 import type { OrderStatus } from "../../types/orders";
 import { toApiError } from "../../utils/api-error";
 
-export function AdminOrderDetailsPage() {
+export function DashboardOrderDetailsPage() {
   const { orderId = "" } = useParams();
   const user = useAuthStore((state) => state.user);
   const canUpdateOrders = (user?.roles ?? []).some(({ role }) =>
@@ -112,7 +112,7 @@ export function AdminOrderDetailsPage() {
       <div>
         <Link
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 transition hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-          to="/admin/orders"
+          to="/dashboard/orders"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           <span>Back to Order Management</span>

@@ -73,39 +73,39 @@ const OrderConfirmationPage = lazy(() =>
     default: module.OrderConfirmationPage,
   })),
 );
-const AdminLayout = lazy(() =>
-  import("../layouts/AdminLayout").then((module) => ({
-    default: module.AdminLayout,
+const DashboardLayout = lazy(() =>
+  import("../layouts/DashboardLayout").then((module) => ({
+    default: module.DashboardLayout,
   })),
 );
-const AdminDashboardPage = lazy(() =>
-  import("../pages/admin/AdminDashboardPage").then((module) => ({
-    default: module.AdminDashboardPage,
+const DashboardOverviewPage = lazy(() =>
+  import("../pages/dashboard/DashboardOverviewPage").then((module) => ({
+    default: module.DashboardOverviewPage,
   })),
 );
 const ProductManagementPage = lazy(() =>
-  import("../pages/admin/ProductManagementPage").then((module) => ({
+  import("../pages/dashboard/ProductManagementPage").then((module) => ({
     default: module.ProductManagementPage,
   })),
 );
 const CategoryManagementPage = lazy(() =>
-  import("../pages/admin/CategoryManagementPage").then((module) => ({
+  import("../pages/dashboard/CategoryManagementPage").then((module) => ({
     default: module.CategoryManagementPage,
   })),
 );
 const InventoryManagementPage = lazy(() =>
-  import("../pages/admin/InventoryManagementPage").then((module) => ({
+  import("../pages/dashboard/InventoryManagementPage").then((module) => ({
     default: module.InventoryManagementPage,
   })),
 );
 const OrderManagementPage = lazy(() =>
-  import("../pages/admin/OrderManagementPage").then((module) => ({
+  import("../pages/dashboard/OrderManagementPage").then((module) => ({
     default: module.OrderManagementPage,
   })),
 );
-const AdminOrderDetailsPage = lazy(() =>
-  import("../pages/admin/AdminOrderDetailsPage").then((module) => ({
-    default: module.AdminOrderDetailsPage,
+const DashboardOrderDetailsPage = lazy(() =>
+  import("../pages/dashboard/DashboardOrderDetailsPage").then((module) => ({
+    default: module.DashboardOrderDetailsPage,
   })),
 );
 
@@ -267,16 +267,16 @@ export function AppRouter() {
         <Route element={<RequireAdmin />}>
           <Route
             element={
-              <Suspense fallback={<LoadingState label="Loading admin" />}>
-                <AdminLayout />
+              <Suspense fallback={<LoadingState label="Loading dashboard" />}>
+                <DashboardLayout />
               </Suspense>
             }
-            path="/admin"
+            path="/dashboard"
           >
             <Route
               element={
                 <Suspense fallback={<LoadingState label="Loading overview" />}>
-                  <AdminDashboardPage />
+                  <DashboardOverviewPage />
                 </Suspense>
               }
               index
@@ -359,7 +359,7 @@ export function AppRouter() {
                   <Suspense
                     fallback={<LoadingState label="Loading order details" />}
                   >
-                    <AdminOrderDetailsPage />
+                    <DashboardOrderDetailsPage />
                   </Suspense>
                 }
                 path="orders/:orderId"

@@ -27,15 +27,17 @@ function getLoginDestination(
   const requestedPath = state?.from?.pathname;
   if (
     requestedPath?.startsWith("/") &&
-    !requestedPath.startsWith("//")
+    !requestedPath.startsWith("//") &&
+    (isAdmin || !requestedPath.startsWith("/dashboard"))
   ) {
     return requestedPath;
   }
-  return isAdmin ? "/admin" : "/account";
+  return isAdmin ? "/dashboard" : "/";
 }
 
 export function LoginPage() {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const currentUser = useAuthStore((state) => state.user);
   const setSession = useAuthStore((state) => state.setSession);
   const setUser = useAuthStore((state) => state.setUser);
   const clearSession = useAuthStore((state) => state.clearSession);
@@ -54,7 +56,11 @@ export function LoginPage() {
     defaultValues: { identifier: "", password: "" },
   });
 
-  if (accessToken) return <Navigate replace to="/account" />;
+  if (accessToken) {
+    const isAdmin =
+      currentUser?.roles?.some(({ role }) => role.name === "ADMIN") ?? false;
+    return <Navigate replace to={isAdmin ? "/dashboard" : "/"} />;
+  }
 
   async function onSubmit(values: LoginFormValues) {
     setApiError(null);

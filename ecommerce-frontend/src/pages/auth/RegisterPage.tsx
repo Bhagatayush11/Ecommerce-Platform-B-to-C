@@ -17,6 +17,7 @@ import { AuthPageShell } from "./AuthPageShell";
 
 export function RegisterPage() {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const currentUser = useAuthStore((state) => state.user);
   const setSession = useAuthStore((state) => state.setSession);
   const [apiError, setApiError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -36,7 +37,11 @@ export function RegisterPage() {
     },
   });
 
-  if (accessToken) return <Navigate replace to="/account" />;
+  if (accessToken) {
+    const isAdmin =
+      currentUser?.roles?.some(({ role }) => role.name === "ADMIN") ?? false;
+    return <Navigate replace to={isAdmin ? "/dashboard" : "/"} />;
+  }
 
   async function onSubmit(values: RegisterFormValues) {
     setApiError(null);
@@ -51,7 +56,7 @@ export function RegisterPage() {
     try {
       const session = await authService.register(payload);
       setSession(session);
-      navigate("/account", { replace: true });
+      navigate("/", { replace: true });
     } catch (error) {
       setApiError(toApiError(error).message);
     }

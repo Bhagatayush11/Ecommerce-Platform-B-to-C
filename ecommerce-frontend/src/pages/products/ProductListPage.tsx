@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { RotateCcw } from "lucide-react";
-import { useEffect } from "react";
+import { RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/common/Button";
@@ -103,6 +103,7 @@ function queryFromParams(params: URLSearchParams): ProductListParams {
 
 export function ProductListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const queryParams = queryFromParams(searchParams);
   const products = useProducts(queryParams);
   const categories = useCategories({
@@ -170,6 +171,7 @@ export function ProductListPage() {
     if (values.isFeatured) next.set("isFeatured", "true");
 
     setSearchParams(next);
+    setFiltersOpen(false);
   }
 
   function resetFilters() {
@@ -188,6 +190,19 @@ export function ProductListPage() {
       return next;
     });
   }
+
+  const activeFilterCount = [
+    queryParams.search,
+    queryParams.categoryId,
+    queryParams.brand,
+    queryParams.minPrice,
+    queryParams.maxPrice,
+    queryParams.isFeatured ? "featured" : undefined,
+    queryParams.sortBy !== DEFAULT_FILTERS.sortBy ? "sortBy" : undefined,
+    queryParams.sortOrder !== DEFAULT_FILTERS.sortOrder
+      ? "sortOrder"
+      : undefined,
+  ].filter(Boolean).length;
 
   const title = selectedCategory
     ? selectedCategory.name
@@ -223,148 +238,205 @@ export function ProductListPage() {
         )}
       </div>
 
-      <div className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-        {categories.isError && (
-          <div className="mb-5">
-            <ErrorMessage
-              message={`Category options could not be loaded: ${toApiError(categories.error).message}`}
-              onRetry={() => void categories.refetch()}
-            />
-          </div>
-        )}
-        <form
-          className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4"
-          noValidate
-          onSubmit={handleSubmit(applyFilters)}
-        >
-          <TextInput
-            autoComplete="off"
-            error={errors.search?.message}
-            label="Search products"
-            placeholder="Name or SKU"
-            {...register("search")}
-          />
-          <div className="grid gap-1.5">
-            <label
-              className="text-sm font-medium text-slate-800"
-              htmlFor="product-category-filter"
-            >
-              Category
-            </label>
-            <select
-              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10 disabled:cursor-not-allowed disabled:bg-slate-100"
-              disabled={categories.isPending || categories.isError}
-              id="product-category-filter"
-              {...register("categoryId")}
-            >
-              <option value="">All categories</option>
-              {categories.data?.data.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <TextInput
-            autoComplete="off"
-            error={errors.brand?.message}
-            hint="Exact brand match"
-            label="Brand"
-            placeholder="Enter brand"
-            {...register("brand")}
-          />
-          <fieldset className="grid gap-1.5">
-            <legend className="text-sm font-medium text-slate-800">
-              Price range (INR)
-            </legend>
-            <div className="grid grid-cols-2 gap-2">
-              <TextInput
-                aria-label="Minimum price"
-                error={errors.minPrice?.message}
-                inputMode="decimal"
-                label="Minimum"
-                placeholder="Min"
-                {...register("minPrice")}
-              />
-              <TextInput
-                aria-label="Maximum price"
-                error={errors.maxPrice?.message}
-                inputMode="decimal"
-                label="Maximum"
-                placeholder="Max"
-                {...register("maxPrice")}
-              />
-            </div>
-          </fieldset>
-          <div className="grid gap-1.5">
-            <label
-              className="text-sm font-medium text-slate-800"
-              htmlFor="product-sort-by"
-            >
-              Sort by
-            </label>
-            <select
-              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
-              id="product-sort-by"
-              {...register("sortBy")}
-            >
-              <option value="createdAt">Date added</option>
-              <option value="name">Name</option>
-              <option value="price">Price</option>
-              <option value="updatedAt">Recently updated</option>
-            </select>
-          </div>
-          <div className="grid gap-1.5">
-            <label
-              className="text-sm font-medium text-slate-800"
-              htmlFor="product-sort-order"
-            >
-              Direction
-            </label>
-            <select
-              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
-              id="product-sort-order"
-              {...register("sortOrder")}
-            >
-              <option value="desc">Descending</option>
-              <option value="asc">Ascending</option>
-            </select>
-          </div>
-          <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-800">
-            <input
-              className="size-4 rounded border-slate-300 accent-emerald-900 focus:ring-emerald-800"
-              type="checkbox"
-              {...register("isFeatured")}
-            />
-            Featured products only
-          </label>
-          <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
-            <Button type="submit">Apply filters</Button>
-            <Button
-              className="gap-2"
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            aria-controls="product-filters-panel"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((isOpen) => !isOpen)}
+            size="sm"
+            variant={filtersOpen ? "primary" : "secondary"}
+          >
+            <SlidersHorizontal aria-hidden="true" className="size-4" />
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span
+                className={`ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] leading-none font-bold tabular-nums ${
+                  filtersOpen
+                    ? "bg-emerald-200 text-emerald-950"
+                    : "bg-emerald-900 text-white"
+                }`}
+              >
+                {activeFilterCount}
+              </span>
+            )}
+          </Button>
+          {activeFilterCount > 0 && !filtersOpen && (
+            <button
+              className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
               onClick={resetFilters}
               type="button"
-              variant="secondary"
             >
-              <RotateCcw aria-hidden="true" className="size-4" />
-              Reset
-            </Button>
-          </div>
-        </form>
+              <RotateCcw aria-hidden="true" className="size-3.5" />
+              <span>Clear filters</span>
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          {queryParams.search && (
+            <p className="max-w-[16rem] truncate text-sm text-slate-500">
+              Results for{" "}
+              <span className="font-medium text-slate-700">
+                {queryParams.search}
+              </span>
+            </p>
+          )}
+          <p aria-live="polite" className="text-sm text-slate-600">
+            {products.data
+              ? `${products.data.pagination.total} ${products.data.pagination.total === 1 ? "product" : "products"}`
+              : " "}
+          </p>
+        </div>
       </div>
 
-      <div className="mb-5 flex min-h-8 items-center justify-between gap-4">
-        <p aria-live="polite" className="text-sm text-slate-600">
-          {products.data
-            ? `${products.data.pagination.total} ${products.data.pagination.total === 1 ? "product" : "products"}`
-            : " "}
-        </p>
-        {queryParams.search && (
-          <p className="max-w-[65%] truncate text-sm text-slate-500">
-            Results for <span className="font-medium">{queryParams.search}</span>
-          </p>
-        )}
-      </div>
+      {filtersOpen && (
+        <div
+          className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+          id="product-filters-panel"
+        >
+          <div className="mb-4 flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Filter products
+            </h2>
+            <button
+              aria-label="Close filters"
+              className="flex size-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              onClick={() => setFiltersOpen(false)}
+              type="button"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+          {categories.isError && (
+            <div className="mb-5">
+              <ErrorMessage
+                message={`Category options could not be loaded: ${toApiError(categories.error).message}`}
+                onRetry={() => void categories.refetch()}
+              />
+            </div>
+          )}
+          <form
+            className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            noValidate
+            onSubmit={handleSubmit(applyFilters)}
+          >
+            <TextInput
+              autoComplete="off"
+              error={errors.search?.message}
+              label="Search products"
+              placeholder="Name or SKU"
+              {...register("search")}
+            />
+            <div className="grid gap-1.5">
+              <label
+                className="text-sm font-medium text-slate-800"
+                htmlFor="product-category-filter"
+              >
+                Category
+              </label>
+              <select
+                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10 disabled:cursor-not-allowed disabled:bg-slate-100"
+                disabled={categories.isPending || categories.isError}
+                id="product-category-filter"
+                {...register("categoryId")}
+              >
+                <option value="">All categories</option>
+                {categories.data?.data.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <TextInput
+              autoComplete="off"
+              error={errors.brand?.message}
+              hint="Exact brand match"
+              label="Brand"
+              placeholder="Enter brand"
+              {...register("brand")}
+            />
+            <fieldset className="grid gap-1.5">
+              <legend className="text-sm font-medium text-slate-800">
+                Price range (INR)
+              </legend>
+              <div className="grid grid-cols-2 gap-2">
+                <TextInput
+                  aria-label="Minimum price"
+                  error={errors.minPrice?.message}
+                  inputMode="decimal"
+                  label="Minimum"
+                  placeholder="Min"
+                  {...register("minPrice")}
+                />
+                <TextInput
+                  aria-label="Maximum price"
+                  error={errors.maxPrice?.message}
+                  inputMode="decimal"
+                  label="Maximum"
+                  placeholder="Max"
+                  {...register("maxPrice")}
+                />
+              </div>
+            </fieldset>
+            <div className="grid gap-1.5">
+              <label
+                className="text-sm font-medium text-slate-800"
+                htmlFor="product-sort-by"
+              >
+                Sort by
+              </label>
+              <select
+                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
+                id="product-sort-by"
+                {...register("sortBy")}
+              >
+                <option value="createdAt">Date added</option>
+                <option value="name">Name</option>
+                <option value="price">Price</option>
+                <option value="updatedAt">Recently updated</option>
+              </select>
+            </div>
+            <div className="grid gap-1.5">
+              <label
+                className="text-sm font-medium text-slate-800"
+                htmlFor="product-sort-order"
+              >
+                Direction
+              </label>
+              <select
+                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none transition hover:border-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
+                id="product-sort-order"
+                {...register("sortOrder")}
+              >
+                <option value="desc">Descending</option>
+                <option value="asc">Ascending</option>
+              </select>
+            </div>
+            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-slate-800">
+              <input
+                className="size-4 rounded border-slate-300 accent-emerald-900 focus:ring-emerald-800"
+                type="checkbox"
+                {...register("isFeatured")}
+              />
+              Featured products only
+            </label>
+            <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
+              <Button type="submit">Apply filters</Button>
+              <Button
+                className="gap-2"
+                onClick={resetFilters}
+                type="button"
+                variant="secondary"
+              >
+                <RotateCcw aria-hidden="true" className="size-4" />
+                Reset
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {products.isPending ? (
         <ProductGridSkeleton count={PAGE_SIZE} />

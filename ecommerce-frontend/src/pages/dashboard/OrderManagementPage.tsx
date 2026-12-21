@@ -201,7 +201,7 @@ export function OrderManagementPage() {
                       <td className="px-4 py-4 text-right sm:px-5">
                         <Link
                           className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-                          to={`/admin/orders/${order.id}`}
+                          to={`/dashboard/orders/${order.id}`}
                         >
                           <span>Details</span>
                           <ArrowRight aria-hidden="true" className="size-3.5" />
