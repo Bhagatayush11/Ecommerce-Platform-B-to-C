@@ -1,6 +1,7 @@
 import { ArrowRight, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CategoryGrid, CategoryGridSkeleton } from "../../components/categories/CategoryGrid";
+import { DeliveryAnimation } from "../../components/common/DeliveryAnimation";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorMessage } from "../../components/common/ErrorMessage";
 import { ProductGrid, ProductGridSkeleton } from "../../components/products/ProductGrid";
@@ -98,22 +99,10 @@ export function HomePage() {
               </Link>
             </div>
           </div>
-          <div className="relative hidden min-h-64 items-center justify-center lg:flex">
+          <div className="relative flex min-h-64 items-center justify-center">
             <div className="absolute size-64 rounded-full bg-emerald-800/70 blur-3xl" />
-            <div className="relative flex size-64 items-center justify-center rounded-[2rem] border border-white/15 bg-gradient-to-br from-white/15 to-white/5 shadow-2xl shadow-black/20 backdrop-blur-sm">
-              <div className="flex size-40 items-center justify-center rounded-full border border-white/20 bg-emerald-900/50">
-                <Sparkles
-                  aria-hidden="true"
-                  className="size-16 text-emerald-100"
-                  strokeWidth={1.2}
-                />
-              </div>
-              <span className="absolute -bottom-4 -left-8 rounded-full border border-white/15 bg-emerald-900/90 px-4 py-2 text-sm font-medium text-emerald-50 shadow-lg">
-                Fresh finds, every day
-              </span>
-              <span className="absolute -right-8 top-8 rounded-full border border-white/15 bg-white px-4 py-2 text-sm font-semibold text-emerald-950 shadow-lg">
-                Made for you
-              </span>
+            <div className="relative mx-auto aspect-square w-full max-w-[32rem]">
+              <DeliveryAnimation />
             </div>
           </div>
         </div>

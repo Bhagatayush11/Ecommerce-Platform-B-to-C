@@ -14,6 +14,7 @@
     "@hookform/resolvers": "^7.0.22",
     "@tanstack/react-query": "^5.108.8",
     "axios": "^1.22.0",
+    "lottie-react": "^3.1.2",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
