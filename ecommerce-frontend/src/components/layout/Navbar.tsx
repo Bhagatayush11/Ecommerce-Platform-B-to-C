@@ -1,8 +1,12 @@
-import { Menu, ShoppingBag, UserRound, X } from "lucide-react";
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Menu, Package, ShoppingBag, ShoppingCart, UserRound, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../common/Button";
 import { SearchBar } from "../common/SearchBar";
+import { CART_QUERY_KEY } from "../../constants/cart.constants";
+import { ORDERS_QUERY_KEYS } from "../../constants/orders.constants";
+import { useCanAccessCart, useCart } from "../../hooks/useCart";
 import { authService } from "../../services/auth.service";
 import { useAuthStore } from "../../store/auth.store";
 import { toApiError } from "../../utils/api-error";
@@ -21,10 +25,22 @@ export function Navbar({ onSearch }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const queryClient = useQueryClient();
   const accessToken = useAuthStore((state) => state.accessToken);
   const user = useAuthStore((state) => state.user);
+  const canAccessCart = useCanAccessCart();
+  const cartQuery = useCart();
+  const cartItemCount = canAccessCart ? (cartQuery.data?.totalItems ?? 0) : 0;
   const isAdmin =
     user?.roles?.some(({ role }) => role.name === "ADMIN") ?? false;
+
+  useEffect(() => {
+    if (!accessToken) {
+      queryClient.removeQueries({ queryKey: CART_QUERY_KEY });
+      queryClient.removeQueries({ queryKey: ORDERS_QUERY_KEYS.customerAll });
+      queryClient.removeQueries({ queryKey: ORDERS_QUERY_KEYS.adminAll });
+    }
+  }, [accessToken, queryClient]);
 
   function closeMenu() {
     setMenuOpen(false);
@@ -35,6 +51,9 @@ export function Navbar({ onSearch }: NavbarProps) {
     setIsLoggingOut(true);
     try {
       await authService.logout();
+      queryClient.removeQueries({ queryKey: CART_QUERY_KEY });
+      queryClient.removeQueries({ queryKey: ORDERS_QUERY_KEYS.customerAll });
+      queryClient.removeQueries({ queryKey: ORDERS_QUERY_KEYS.adminAll });
       closeMenu();
     } catch (error) {
       setLogoutError(toApiError(error).message);
@@ -65,8 +84,39 @@ export function Navbar({ onSearch }: NavbarProps) {
           />
 
           <div className="flex shrink-0 items-center gap-2">
+            {canAccessCart && (
+              <Link
+                aria-label={
+                  cartItemCount > 0
+                    ? `Shopping cart, ${cartItemCount} ${cartItemCount === 1 ? "item" : "items"}`
+                    : "Shopping cart"
+                }
+                className="relative inline-flex size-10 items-center justify-center rounded-full text-slate-800 transition hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                onClick={closeMenu}
+                to="/cart"
+              >
+                <ShoppingCart aria-hidden="true" className="size-5" />
+                {cartItemCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-0.5 -top-0.5 flex min-w-5 items-center justify-center rounded-full bg-emerald-900 px-1 py-0.5 text-[10px] leading-none font-bold tabular-nums text-white"
+                  >
+                    {cartItemCount > 99 ? "99+" : cartItemCount}
+                  </span>
+                )}
+              </Link>
+            )}
             {accessToken ? (
               <div className="hidden items-center gap-1 sm:flex">
+                {canAccessCart && (
+                  <Link
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                    to="/orders"
+                  >
+                    <Package aria-hidden="true" className="size-[17px]" />
+                    <span className="hidden lg:inline">Orders</span>
+                  </Link>
+                )}
                 <Link
                   className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                   to="/account"
@@ -148,6 +198,16 @@ export function Navbar({ onSearch }: NavbarProps) {
             ))}
             {accessToken ? (
               <>
+                {canAccessCart && (
+                  <Link
+                    className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 md:hidden"
+                    onClick={closeMenu}
+                    to="/orders"
+                  >
+                    <Package aria-hidden="true" className="size-4" />
+                    My orders
+                  </Link>
+                )}
                 <Link
                   className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 md:hidden"
                   onClick={closeMenu}

@@ -53,6 +53,26 @@ const ProfilePage = lazy(() =>
     default: module.ProfilePage,
   })),
 );
+const CartPage = lazy(() =>
+  import("../pages/cart/CartPage").then((module) => ({
+    default: module.CartPage,
+  })),
+);
+const MyOrdersPage = lazy(() =>
+  import("../pages/orders/MyOrdersPage").then((module) => ({
+    default: module.MyOrdersPage,
+  })),
+);
+const OrderDetailsPage = lazy(() =>
+  import("../pages/orders/OrderDetailsPage").then((module) => ({
+    default: module.OrderDetailsPage,
+  })),
+);
+const OrderConfirmationPage = lazy(() =>
+  import("../pages/orders/OrderConfirmationPage").then((module) => ({
+    default: module.OrderConfirmationPage,
+  })),
+);
 const AdminLayout = lazy(() =>
   import("../layouts/AdminLayout").then((module) => ({
     default: module.AdminLayout,
@@ -76,6 +96,16 @@ const CategoryManagementPage = lazy(() =>
 const InventoryManagementPage = lazy(() =>
   import("../pages/admin/InventoryManagementPage").then((module) => ({
     default: module.InventoryManagementPage,
+  })),
+);
+const OrderManagementPage = lazy(() =>
+  import("../pages/admin/OrderManagementPage").then((module) => ({
+    default: module.OrderManagementPage,
+  })),
+);
+const AdminOrderDetailsPage = lazy(() =>
+  import("../pages/admin/AdminOrderDetailsPage").then((module) => ({
+    default: module.AdminOrderDetailsPage,
   })),
 );
 
@@ -191,6 +221,46 @@ export function AppRouter() {
                 </Suspense>
               }
             />
+            <Route
+              path="/cart"
+              element={
+                <Suspense fallback={<LoadingState label="Loading your cart" />}>
+                  <CartPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/orders"
+              element={
+                <Suspense
+                  fallback={<LoadingState label="Loading your orders" />}
+                >
+                  <MyOrdersPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/orders/:orderId"
+              element={
+                <Suspense
+                  fallback={<LoadingState label="Loading order details" />}
+                >
+                  <OrderDetailsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/orders/:orderId/confirmation"
+              element={
+                <Suspense
+                  fallback={
+                    <LoadingState label="Loading order confirmation" />
+                  }
+                >
+                  <OrderConfirmationPage />
+                </Suspense>
+              }
+            />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
@@ -265,6 +335,34 @@ export function AppRouter() {
                   </Suspense>
                 }
                 path="inventory"
+              />
+            </Route>
+            <Route
+              element={
+                <RequireAdmin
+                  requiredPermissions={[ADMIN_PERMISSIONS.ORDERS_READ]}
+                />
+              }
+            >
+              <Route
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Loading order management" />}
+                  >
+                    <OrderManagementPage />
+                  </Suspense>
+                }
+                path="orders"
+              />
+              <Route
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Loading order details" />}
+                  >
+                    <AdminOrderDetailsPage />
+                  </Suspense>
+                }
+                path="orders/:orderId"
               />
             </Route>
             <Route path="*" element={<NotFoundPage />} />
