@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Package,
   Tags,
+  Users,
 } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Navbar } from "../components/layout/Navbar";
@@ -38,6 +39,13 @@ const navigation = [
     end: false,
     permission: ADMIN_PERMISSIONS.INVENTORY_READ,
     icon: Boxes,
+  },
+  {
+    label: "Users",
+    to: "/dashboard/users",
+    end: false,
+    permission: ADMIN_PERMISSIONS.USERS_READ,
+    icon: Users,
   },
   {
     label: "Orders",

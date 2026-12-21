@@ -44,6 +44,34 @@ const profileFields = {
     .optional(),
 };
 
+const userFields = {
+  firstName: z
+    .string()
+    .trim()
+    .min(VALIDATION_LIMITS.FIRST_NAME_MIN_LENGTH)
+    .max(VALIDATION_LIMITS.FIRST_NAME_MAX_LENGTH),
+  lastName: z
+    .string()
+    .trim()
+    .max(VALIDATION_LIMITS.LAST_NAME_MAX_LENGTH)
+    .nullable()
+    .optional(),
+  email: z
+    .string()
+    .trim()
+    .email()
+    .max(VALIDATION_LIMITS.EMAIL_MAX_LENGTH)
+    .toLowerCase(),
+  role: z.enum([ROLES.ADMIN, ROLES.USER]),
+};
+
+const userUpdateFields = {
+  ...userFields,
+  firstName: userFields.firstName.optional(),
+  email: userFields.email.optional(),
+  role: userFields.role.optional(),
+};
+
 const hasUpdateFields = (value: object) => Object.keys(value).length > 0;
 
 export const adminParamsSchema = z
@@ -69,6 +97,23 @@ export const updateStatusSchema = z
   })
   .strict();
 
+export const createUserSchema = z
+  .object({
+    ...userFields,
+    password: z
+      .string()
+      .min(VALIDATION_LIMITS.PASSWORD_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.PASSWORD_MAX_LENGTH),
+  })
+  .strict();
+
+export const updateUserSchema = z
+  .object(userUpdateFields)
+  .strict()
+  .refine(hasUpdateFields, {
+    message: "At least one user field must be provided.",
+  });
+
 const listFilters = {
   page: positiveInteger.optional().transform((value) => value ?? 1),
   limit: positiveInteger
@@ -76,6 +121,9 @@ const listFilters = {
     .transform((value) => Math.min(value ?? 20, 100)),
   search: z.string().trim().max(100).optional(),
   status: z.nativeEnum(UserStatus).optional(),
+  role: z.enum([ROLES.ADMIN, ROLES.USER]).optional(),
+  sortBy: z.enum(["createdAt", "name"]).default("createdAt"),
+  sortOrder: z.enum(["asc", "desc"]).default("desc"),
 };
 
 export const listUsersSchema = z.object(listFilters).strict();
@@ -84,5 +132,7 @@ export type UpdateAdminProfileInput = z.infer<
   typeof updateAdminProfileSchema
 >;
 export type UpdateStatusInput = z.infer<typeof updateStatusSchema>;
+export type CreateUserInput = z.infer<typeof createUserSchema>;
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type ListUsersInput = z.infer<typeof listUsersSchema>;
 export type AdminParams = z.infer<typeof adminParamsSchema>;

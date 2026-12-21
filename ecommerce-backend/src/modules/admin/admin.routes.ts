@@ -19,8 +19,10 @@ import { AdminService } from "./admin.service";
 import {
   adminParamsSchema,
   listUsersSchema,
+  createUserSchema,
   updateAdminProfileSchema,
   updateStatusSchema,
+  updateUserSchema,
 } from "./admin.validation";
 
 export function createAdminRouter(prisma: PrismaClient) {
@@ -55,6 +57,12 @@ export function createAdminRouter(prisma: PrismaClient) {
     validateQuery(listUsersSchema),
     controller.listUsers,
   );
+  router.post(
+    "/users",
+    authorize(PERMISSIONS.USERS_CREATE),
+    validateBody(createUserSchema),
+    controller.createUser,
+  );
   router.get(
     "/users/:id",
     authorize(PERMISSIONS.USERS_READ),
@@ -62,11 +70,24 @@ export function createAdminRouter(prisma: PrismaClient) {
     controller.getUserById,
   );
   router.patch(
+    "/users/:id",
+    authorize(PERMISSIONS.USERS_UPDATE),
+    validateParams(adminParamsSchema),
+    validateBody(updateUserSchema),
+    controller.updateUser,
+  );
+  router.patch(
     "/users/:id/status",
     authorize(PERMISSIONS.USERS_UPDATE),
     validateParams(adminParamsSchema),
     validateBody(updateStatusSchema),
     controller.updateUserStatus,
+  );
+  router.delete(
+    "/users/:id",
+    authorize(PERMISSIONS.USERS_DELETE),
+    validateParams(adminParamsSchema),
+    controller.deleteUser,
   );
 
   return router;

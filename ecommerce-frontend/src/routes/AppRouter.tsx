@@ -103,6 +103,11 @@ const OrderManagementPage = lazy(() =>
     default: module.OrderManagementPage,
   })),
 );
+const UserManagementPage = lazy(() =>
+  import("../pages/dashboard/UserManagementPage").then((module) => ({
+    default: module.UserManagementPage,
+  })),
+);
 const DashboardOrderDetailsPage = lazy(() =>
   import("../pages/dashboard/DashboardOrderDetailsPage").then((module) => ({
     default: module.DashboardOrderDetailsPage,
@@ -363,6 +368,24 @@ export function AppRouter() {
                   </Suspense>
                 }
                 path="orders/:orderId"
+              />
+            </Route>
+            <Route
+              element={
+                <RequireAdmin
+                  requiredPermissions={[ADMIN_PERMISSIONS.USERS_READ]}
+                />
+              }
+            >
+              <Route
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Loading user management" />}
+                  >
+                    <UserManagementPage />
+                  </Suspense>
+                }
+                path="users"
               />
             </Route>
             <Route path="*" element={<NotFoundPage />} />

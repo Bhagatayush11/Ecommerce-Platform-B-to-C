@@ -86,7 +86,12 @@ describe("Admin API", () => {
       create: { name: ROLES.USER, description: "User API test role" },
     });
     const permissionRecords = await Promise.all(
-      [PERMISSIONS.USERS_READ, PERMISSIONS.USERS_UPDATE].map((key) =>
+      [
+        PERMISSIONS.USERS_READ,
+        PERMISSIONS.USERS_CREATE,
+        PERMISSIONS.USERS_UPDATE,
+        PERMISSIONS.USERS_DELETE,
+      ].map((key) =>
         prisma.permission.upsert({
           where: { key },
           update: {},
@@ -195,5 +200,69 @@ describe("Admin API", () => {
       .send({ status: "INACTIVE" });
     expect(deactivated.status).toBe(200);
     expect(deactivated.body.status).toBe("INACTIVE");
+  });
+
+  apiTest("creates, updates, and soft-deletes users without exposing credentials", async () => {
+    const admin = await createAdminSession();
+    const email = `admin-created-${randomUUID()}@example.test`;
+    emailAddresses.push(email);
+    const app = createApp(getTestPrisma());
+    const headers = { Authorization: `Bearer ${admin.token}` };
+
+    const created = await request(app)
+      .post("/api/admin/users")
+      .set(headers)
+      .send({
+        firstName: "Managed",
+        lastName: "Account",
+        email,
+        password: "A-strong-test-password-2026",
+        role: ROLES.USER,
+      });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body).not.toHaveProperty("passwordHash");
+    expect(created.body.email).toBe(email);
+
+    const updated = await request(app)
+      .patch(`/api/admin/users/${created.body.id}`)
+      .set(headers)
+      .send({ firstName: "Updated", role: ROLES.ADMIN });
+    expect(updated.status).toBe(200);
+    expect(updated.body.firstName).toBe("Updated");
+    expect(updated.body.roles[0].role.name).toBe(ROLES.ADMIN);
+
+    const deleted = await request(app)
+      .delete(`/api/admin/users/${created.body.id}`)
+      .set(headers);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.status).toBe("DELETED");
+    expect(deleted.body).not.toHaveProperty("passwordHash");
+
+    const missingDetails = await request(app)
+      .get(`/api/admin/users/${created.body.id}`)
+      .set(headers);
+    expect(missingDetails.status).toBe(404);
+  });
+
+  apiTest("prevents admins from changing or deleting their own account role", async () => {
+    const admin = await createAdminSession();
+    const app = createApp(getTestPrisma());
+    const headers = { Authorization: `Bearer ${admin.token}` };
+
+    const roleChange = await request(app)
+      .patch(`/api/admin/users/${admin.id}`)
+      .set(headers)
+      .send({ role: ROLES.USER });
+    const statusChange = await request(app)
+      .patch(`/api/admin/users/${admin.id}/status`)
+      .set(headers)
+      .send({ status: "INACTIVE" });
+    const deletion = await request(app)
+      .delete(`/api/admin/users/${admin.id}`)
+      .set(headers);
+
+    expect(roleChange.status).toBe(403);
+    expect(statusChange.status).toBe(403);
+    expect(deletion.status).toBe(403);
   });
 });

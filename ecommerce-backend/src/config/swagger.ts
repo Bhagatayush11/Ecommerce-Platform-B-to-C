@@ -835,12 +835,30 @@ export const swaggerDocument: OpenAPIV3.Document = {
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
           { name: "search", in: "query", schema: { type: "string", maxLength: 100 } },
           { name: "status", in: "query", schema: ref("UserStatus") },
+          { name: "role", in: "query", schema: ref("RoleName") },
+          { name: "sortBy", in: "query", schema: { type: "string", enum: ["createdAt", "name"], default: "createdAt" } },
+          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"], default: "desc" } },
         ],
         responses: {
           "200": { description: "Paginated user accounts.", content: { "application/json": { schema: ref("AdminUserList") } } },
           "400": responseRef("BadRequest"),
           "401": responseRef("Unauthorized"),
           "403": responseRef("Forbidden"),
+        },
+      },
+      post: {
+        tags: ["Admin"],
+        operationId: "createUserForAdmin",
+        summary: "Create a user account",
+        description: "Requires ADMIN role and users:create permission. Passwords are securely hashed and are never returned.",
+        security: bearerSecurity,
+        requestBody: { required: true, content: { "application/json": { schema: ref("CreateAdminUserRequest") } } },
+        responses: {
+          "201": { description: "User account created.", content: { "application/json": { schema: ref("AdminAccount") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "409": responseRef("Conflict"),
         },
       },
     },
@@ -853,8 +871,39 @@ export const swaggerDocument: OpenAPIV3.Document = {
         security: bearerSecurity,
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH } }],
         responses: {
-          "200": { description: "User account.", content: { "application/json": { schema: ref("AdminAccount") } } },
+          "200": { description: "User account and saved addresses.", content: { "application/json": { schema: ref("AdminUserDetails") } } },
           "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+        },
+      },
+      patch: {
+        tags: ["Admin"],
+        operationId: "updateUserForAdmin",
+        summary: "Update a user account",
+        description: "Requires ADMIN role and users:update permission. Administrators cannot change their own role or remove the last active admin.",
+        security: bearerSecurity,
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH } }],
+        requestBody: { required: true, content: { "application/json": { schema: ref("UpdateAdminUserRequest") } } },
+        responses: {
+          "200": { description: "User account updated.", content: { "application/json": { schema: ref("AdminAccount") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "409": responseRef("Conflict"),
+        },
+      },
+      delete: {
+        tags: ["Admin"],
+        operationId: "deleteUserForAdmin",
+        summary: "Delete a user account",
+        description: "Soft-deletes the account to preserve order history. Requires ADMIN role and users:delete permission. Administrators cannot delete their own account or the last active admin.",
+        security: bearerSecurity,
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH } }],
+        responses: {
+          "200": { description: "User account marked as deleted.", content: { "application/json": { schema: ref("AdminAccount") } } },
           "401": responseRef("Unauthorized"),
           "403": responseRef("Forbidden"),
           "404": responseRef("NotFound"),
@@ -1751,6 +1800,21 @@ export const swaggerDocument: OpenAPIV3.Document = {
           },
         ],
       },
+      AdminUserDetails: {
+        allOf: [
+          ref("AdminAccount"),
+          {
+            type: "object",
+            required: ["addresses"],
+            properties: {
+              addresses: {
+                type: "array",
+                items: ref("Address"),
+              },
+            },
+          },
+        ],
+      },
       AdminUserList: {
         type: "object",
         required: ["data", "pagination"],
@@ -1785,6 +1849,29 @@ export const swaggerDocument: OpenAPIV3.Document = {
         additionalProperties: false,
         properties: {
           status: { type: "string", enum: [UserStatus.ACTIVE, UserStatus.INACTIVE] },
+        },
+      },
+      CreateAdminUserRequest: {
+        type: "object",
+        required: ["firstName", "email", "password", "role"],
+        additionalProperties: false,
+        properties: {
+          firstName: { type: "string", minLength: VALIDATION_LIMITS.FIRST_NAME_MIN_LENGTH, maxLength: VALIDATION_LIMITS.FIRST_NAME_MAX_LENGTH },
+          lastName: { type: "string", nullable: true, maxLength: VALIDATION_LIMITS.LAST_NAME_MAX_LENGTH },
+          email: { type: "string", format: "email", maxLength: VALIDATION_LIMITS.EMAIL_MAX_LENGTH },
+          password: { type: "string", minLength: VALIDATION_LIMITS.PASSWORD_MIN_LENGTH, maxLength: VALIDATION_LIMITS.PASSWORD_MAX_LENGTH },
+          role: ref("RoleName"),
+        },
+      },
+      UpdateAdminUserRequest: {
+        type: "object",
+        minProperties: 1,
+        additionalProperties: false,
+        properties: {
+          firstName: { type: "string", minLength: VALIDATION_LIMITS.FIRST_NAME_MIN_LENGTH, maxLength: VALIDATION_LIMITS.FIRST_NAME_MAX_LENGTH },
+          lastName: { type: "string", nullable: true, maxLength: VALIDATION_LIMITS.LAST_NAME_MAX_LENGTH },
+          email: { type: "string", format: "email", maxLength: VALIDATION_LIMITS.EMAIL_MAX_LENGTH },
+          role: ref("RoleName"),
         },
       },
       UserRole: {

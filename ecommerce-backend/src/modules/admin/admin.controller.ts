@@ -1,14 +1,17 @@
 import { NextFunction, Request, Response } from "express";
 import {
   AUTH_ERROR_MESSAGES,
+  HTTP_STATUS,
   VALIDATION_ERROR_MESSAGES,
 } from "../../common/constants";
 import { badRequest, unauthorized } from "../../common/errors/http-errors";
 import { AdminService } from "./admin.service";
 import {
+  CreateUserInput,
   ListUsersInput,
   UpdateAdminProfileInput,
   UpdateStatusInput,
+  UpdateUserInput,
 } from "./admin.validation";
 
 export class AdminController {
@@ -58,9 +61,38 @@ export class AdminController {
     }
   };
 
+  createUser = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res
+        .status(HTTP_STATUS.CREATED)
+        .json(
+          await this.admins.createUser(
+            req.body as CreateUserInput,
+            this.getActor(req).id,
+          ),
+        );
+    } catch (error) {
+      next(error);
+    }
+  };
+
   getUserById = async (req: Request, res: Response, next: NextFunction) => {
     try {
       res.json(await this.admins.getUserById(this.getId(req)));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  updateUser = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.json(
+        await this.admins.updateUser(
+          this.getId(req),
+          req.body as UpdateUserInput,
+          this.getActor(req).id,
+        ),
+      );
     } catch (error) {
       next(error);
     }
@@ -76,6 +108,19 @@ export class AdminController {
         await this.admins.updateUserStatus(
           this.getId(req),
           req.body as UpdateStatusInput,
+          this.getActor(req).id,
+        ),
+      );
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  deleteUser = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.json(
+        await this.admins.deleteUser(
+          this.getId(req),
           this.getActor(req).id,
         ),
       );

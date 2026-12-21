@@ -1,5 +1,6 @@
 export const PERMISSIONS = {
   USERS_READ: "users:read",
+  USERS_CREATE: "users:create",
   USERS_UPDATE: "users:update",
   USERS_DELETE: "users:delete",
 
@@ -25,6 +26,7 @@ export type PermissionKey =
 
 export const PERMISSION_DESCRIPTIONS: Record<PermissionKey, string> = {
   [PERMISSIONS.USERS_READ]: "View users",
+  [PERMISSIONS.USERS_CREATE]: "Create users",
   [PERMISSIONS.USERS_UPDATE]: "Update users",
   [PERMISSIONS.USERS_DELETE]: "Delete users",
   [PERMISSIONS.PRODUCTS_READ]: "View products",

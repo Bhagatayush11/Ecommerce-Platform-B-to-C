@@ -1,4 +1,8 @@
 import type { UserStatus } from "../../../generated/prisma";
+import {
+  toAddressResponseDTO,
+  type AddressResponseDTO,
+} from "../users/users.dto";
 
 export interface AdminPermissionDTO {
   id: string;
@@ -38,6 +42,10 @@ export interface AdminUserListDTO {
   };
 }
 
+export interface AdminUserDetailsDTO extends AdminUserDTO {
+  addresses: AddressResponseDTO[];
+}
+
 type AdminSource = Omit<AdminUserDTO, "roles"> & {
   roles: {
     assignedAt: Date;
@@ -49,6 +57,19 @@ type AdminSource = Omit<AdminUserDTO, "roles"> & {
     };
   }[];
 };
+
+type AdminUserDetailsSource = AdminSource & {
+  addresses: AddressResponseDTO[];
+};
+
+export function toAdminUserDetailsDTO(
+  user: AdminUserDetailsSource,
+): AdminUserDetailsDTO {
+  return {
+    ...toAdminUserDTO(user),
+    addresses: user.addresses.map(toAddressResponseDTO),
+  };
+}
 
 export function toAdminUserDTO(user: AdminSource): AdminUserDTO {
   return {

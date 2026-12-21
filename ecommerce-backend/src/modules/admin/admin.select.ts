@@ -1,4 +1,5 @@
 import { Prisma } from "../../../generated/prisma";
+import { addressSafeSelect } from "../users/user.select";
 
 export const adminSafeSelect = {
   id: true,
@@ -34,5 +35,13 @@ export const adminSafeSelect = {
         },
       },
     },
+  },
+} satisfies Prisma.UserSelect;
+
+export const adminUserDetailsSelect = {
+  ...adminSafeSelect,
+  addresses: {
+    select: addressSafeSelect,
+    orderBy: { createdAt: "desc" },
   },
 } satisfies Prisma.UserSelect;

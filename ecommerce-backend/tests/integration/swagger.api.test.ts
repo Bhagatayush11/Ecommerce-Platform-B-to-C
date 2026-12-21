@@ -104,7 +104,10 @@ describe("Swagger documentation", () => {
         "GET /admin/me",
         "PATCH /admin/me",
         "GET /admin/users",
+        "POST /admin/users",
         "GET /admin/users/{id}",
+        "PATCH /admin/users/{id}",
+        "DELETE /admin/users/{id}",
         "PATCH /admin/users/{id}/status",
       ].sort(),
     );

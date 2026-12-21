@@ -1,4 +1,8 @@
 export const ADMIN_PERMISSIONS = {
+  USERS_READ: "users:read",
+  USERS_CREATE: "users:create",
+  USERS_UPDATE: "users:update",
+  USERS_DELETE: "users:delete",
   PRODUCTS_READ: "products:read",
   PRODUCTS_CREATE: "products:create",
   PRODUCTS_UPDATE: "products:update",
