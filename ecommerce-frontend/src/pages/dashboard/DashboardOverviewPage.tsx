@@ -1,5 +1,10 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Boxes, FolderTree, IndianRupee } from "lucide-react";
+import {
+  ArrowRight,
+  Boxes,
+  FolderTree,
+  IndianRupee,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { ADMIN_PERMISSIONS } from "../../constants/admin.constants";
 import { categoryService } from "../../services/category.service";
@@ -27,6 +32,7 @@ export function DashboardOverviewPage() {
     ),
   );
   const canReadProducts = permissions.has(ADMIN_PERMISSIONS.PRODUCTS_READ);
+  const canReadUsers = permissions.has(ADMIN_PERMISSIONS.USERS_READ);
   const canManageCategories = permissions.has(
     ADMIN_PERMISSIONS.CATEGORIES_MANAGE,
   );
@@ -124,7 +130,7 @@ export function DashboardOverviewPage() {
         )}
       </section>
 
-      {!canReadProducts && !canManageCategories && (
+      {!canReadProducts && !canManageCategories && !canReadUsers && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950">
           Your administrator account does not have product or category
           management permissions. Ask an administrator to grant access.
@@ -181,6 +187,25 @@ export function DashboardOverviewPage() {
               </span>
               <span className="mt-1 block text-sm text-slate-600">
                 Monitor stock levels, low-stock alerts, and audit history.
+              </span>
+            </span>
+            <ArrowRight
+              aria-hidden="true"
+              className="size-5 shrink-0 text-emerald-900 transition-transform group-hover:translate-x-1"
+            />
+          </Link>
+        )}
+        {canReadUsers && (
+          <Link
+            className="group flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            to="/dashboard/users"
+          >
+            <span>
+              <span className="block font-semibold text-slate-950">
+                User management
+              </span>
+              <span className="mt-1 block text-sm text-slate-600">
+                Review accounts, manage roles, and control user access.
               </span>
             </span>
             <ArrowRight

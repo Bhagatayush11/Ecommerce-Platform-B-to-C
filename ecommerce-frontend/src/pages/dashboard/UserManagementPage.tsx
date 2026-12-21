@@ -4,12 +4,13 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   UserRoundCheck,
   UserRoundX,
   Users,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AdminUserForm } from "../../components/forms/AdminUserForm";
 import type { AdminUserFormValues } from "../../components/forms/AdminUserForm";
 import { Button } from "../../components/common/Button";
@@ -66,11 +67,20 @@ export function UserManagementPage() {
   const [sortBy, setSortBy] = useState<"createdAt" | "name">("createdAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
   const [viewingUser, setViewingUser] = useState<AdminUser | null>(null);
   const [userToDelete, setUserToDelete] = useState<AdminUser | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const filterMenuRef = useRef<HTMLDivElement>(null);
+  const activeFilterCount = [
+    search.length > 0,
+    role !== "ALL",
+    status !== "ALL",
+    sortBy !== "createdAt",
+    sortOrder !== "desc",
+  ].filter(Boolean).length;
 
   const params = {
     page,
@@ -167,6 +177,32 @@ export function UserManagementPage() {
   const totalPages = usersQuery.data?.pagination.totalPages ?? 1;
   const totalUsers = usersQuery.data?.pagination.total ?? 0;
 
+  useEffect(() => {
+    if (!isFilterOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        filterMenuRef.current &&
+        !filterMenuRef.current.contains(target)
+      ) {
+        setIsFilterOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setIsFilterOpen(false);
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isFilterOpen]);
+
   return (
     <div className="grid gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -181,105 +217,158 @@ export function UserManagementPage() {
             Review accounts, manage roles, and control access to the storefront.
           </p>
         </div>
-        {canCreate && (
-          <Button
-            onClick={() => {
-              saveMutation.reset();
-              setEditingUser(null);
-              setIsFormOpen(true);
-            }}
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            Add user
-          </Button>
-        )}
-      </header>
-
-      <form
-        className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
-        onSubmit={applySearch}
-      >
-        <label className="grid gap-1.5 sm:col-span-2">
-          <span className="text-sm font-medium text-slate-800">
-            Search users
-          </span>
-          <span className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-sm outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
-              onChange={(event) => setSearchDraft(event.target.value)}
-              placeholder="Name or email address"
-              value={searchDraft}
-            />
-          </span>
-        </label>
-        <label className="grid gap-1.5">
-          <span className="text-sm font-medium text-slate-800">Role</span>
-          <select
-            className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
-            onChange={(event) => {
-              setPage(1);
-              setRole(event.target.value as RoleFilter);
-            }}
-            value={role}
-          >
-            <option value="ALL">All roles</option>
-            <option value="USER">User</option>
-            <option value="ADMIN">Admin</option>
-          </select>
-        </label>
-        <label className="grid gap-1.5">
-          <span className="text-sm font-medium text-slate-800">Status</span>
-          <select
-            className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
-            onChange={(event) => {
-              setPage(1);
-              setStatus(event.target.value as StatusFilter);
-            }}
-            value={status}
-          >
-            <option value="ALL">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-          </select>
-        </label>
-        <label className="grid gap-1.5">
-          <span className="text-sm font-medium text-slate-800">Sort by</span>
-          <select
-            className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
-            onChange={(event) => {
-              setPage(1);
-              setSortBy(event.target.value as "createdAt" | "name");
-            }}
-            value={sortBy}
-          >
-            <option value="createdAt">Registration date</option>
-            <option value="name">Name</option>
-          </select>
-        </label>
-        <label className="grid gap-1.5">
-          <span className="text-sm font-medium text-slate-800">Direction</span>
-          <select
-            className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
-            onChange={(event) => {
-              setPage(1);
-              setSortOrder(event.target.value as "asc" | "desc");
-            }}
-            value={sortOrder}
-          >
-            <option value="desc">Descending</option>
-            <option value="asc">Ascending</option>
-          </select>
-        </label>
-        <div className="flex items-end">
-          <Button className="w-full sm:w-auto" type="submit" variant="secondary">
-            Search
-          </Button>
+        <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+          <div className="relative" ref={filterMenuRef}>
+            <Button
+              aria-controls="user-management-filters"
+              aria-expanded={isFilterOpen}
+              onClick={() => setIsFilterOpen((open) => !open)}
+              variant="secondary"
+            >
+              <SlidersHorizontal aria-hidden="true" className="size-4" />
+              Filter
+              {activeFilterCount > 0 && (
+                <span className="flex size-5 items-center justify-center rounded-full bg-emerald-900 text-xs font-bold text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </Button>
+            <div
+              aria-hidden={!isFilterOpen}
+              className={`absolute top-full right-0 z-30 mt-3 max-h-[min(70vh,34rem)] w-[min(42rem,calc(100vw-2rem))] origin-top-right overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-950/10 transition-[opacity,transform] duration-200 ease-out sm:p-5 ${
+                isFilterOpen
+                  ? "translate-y-0 scale-100 opacity-100"
+                  : "pointer-events-none -translate-y-2 scale-95 opacity-0"
+              }`}
+              id="user-management-filters"
+              inert={!isFilterOpen}
+            >
+              <form
+                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6"
+                onSubmit={(event) => {
+                  applySearch(event);
+                  setIsFilterOpen(false);
+                }}
+              >
+                <label className="grid gap-1.5 sm:col-span-2 lg:col-span-3">
+                  <span className="text-sm font-medium text-slate-800">
+                    Search users
+                  </span>
+                  <span className="relative">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                      className="min-h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 text-sm outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
+                      onChange={(event) => setSearchDraft(event.target.value)}
+                      placeholder="Name or email address"
+                      value={searchDraft}
+                    />
+                  </span>
+                </label>
+                <label className="grid gap-1.5 lg:col-span-1">
+                  <span className="text-sm font-medium text-slate-800">Role</span>
+                  <select
+                    className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
+                    onChange={(event) => {
+                      setPage(1);
+                      setRole(event.target.value as RoleFilter);
+                    }}
+                    value={role}
+                  >
+                    <option value="ALL">All roles</option>
+                    <option value="USER">User</option>
+                    <option value="ADMIN">Admin</option>
+                  </select>
+                </label>
+                <label className="grid gap-1.5 lg:col-span-2">
+                  <span className="text-sm font-medium text-slate-800">
+                    Status
+                  </span>
+                  <select
+                    className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
+                    onChange={(event) => {
+                      setPage(1);
+                      setStatus(event.target.value as StatusFilter);
+                    }}
+                    value={status}
+                  >
+                    <option value="ALL">All statuses</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Inactive</option>
+                  </select>
+                </label>
+                <label className="grid gap-1.5 lg:col-span-2">
+                  <span className="text-sm font-medium text-slate-800">
+                    Sort by
+                  </span>
+                  <select
+                    className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
+                    onChange={(event) => {
+                      setPage(1);
+                      setSortBy(event.target.value as "createdAt" | "name");
+                    }}
+                    value={sortBy}
+                  >
+                    <option value="createdAt">Registration date</option>
+                    <option value="name">Name</option>
+                  </select>
+                </label>
+                <label className="grid gap-1.5 lg:col-span-2">
+                  <span className="text-sm font-medium text-slate-800">
+                    Direction
+                  </span>
+                  <select
+                    className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-900/10"
+                    onChange={(event) => {
+                      setPage(1);
+                      setSortOrder(event.target.value as "asc" | "desc");
+                    }}
+                    value={sortOrder}
+                  >
+                    <option value="desc">Descending</option>
+                    <option value="asc">Ascending</option>
+                  </select>
+                </label>
+                <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-2">
+                  <Button type="submit" variant="secondary">
+                    Search
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setSearchDraft("");
+                      setSearch("");
+                      setRole("ALL");
+                      setStatus("ALL");
+                      setSortBy("createdAt");
+                      setSortOrder("desc");
+                      setPage(1);
+                      setIsFilterOpen(false);
+                    }}
+                    type="button"
+                    variant="ghost"
+                  >
+                    Reset filters
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+          {canCreate && (
+            <Button
+              onClick={() => {
+                saveMutation.reset();
+                setEditingUser(null);
+                setIsFormOpen(true);
+              }}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Add user
+            </Button>
+          )}
         </div>
-      </form>
+      </header>
 
       {statusMutation.error && (
         <ErrorMessage message={toApiError(statusMutation.error).message} />
