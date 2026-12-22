@@ -20,6 +20,7 @@ import { logger } from "../../config/logger";
 import {
   ProductListDTO,
   ProductResponseDTO,
+  toProductCategoryDTO,
   toProductListItemDTO,
   toProductResponseDTO,
 } from "./products.dto";
@@ -53,7 +54,7 @@ export class ProductService {
       throw badRequest(PRODUCT_ERROR_MESSAGES.DUPLICATE_SLUG);
     }
 
-    await this.validateCategory(data.categoryId);
+    const categorySnapshot = await this.validateCategory(data.categoryId);
     if (await this.products.checkSkuExists(data.sku)) {
       throw conflict(PRODUCT_ERROR_MESSAGES.DUPLICATE_SKU);
     }
@@ -62,7 +63,10 @@ export class ProductService {
     }
 
     try {
-      const product = await this.products.create({ ...data, slug });
+      const product = await this.products.create(
+        { ...data, slug },
+        categorySnapshot,
+      );
       await this.invalidateMutationCaches(product);
       logger.info(
         {
@@ -161,7 +165,8 @@ export class ProductService {
     if (
       !product ||
       (!includeAllStatuses &&
-        (product.status !== "ACTIVE" || !product.category.isActive))
+        (product.status !== "ACTIVE" ||
+          !toProductCategoryDTO(product.categorySnapshot).isActive))
     ) {
       throw notFoundError(PRODUCT_ERROR_MESSAGES.NOT_FOUND);
     }
@@ -194,7 +199,8 @@ export class ProductService {
     if (
       !product ||
       (!includeAllStatuses &&
-        (product.status !== "ACTIVE" || !product.category.isActive))
+        (product.status !== "ACTIVE" ||
+          !toProductCategoryDTO(product.categorySnapshot).isActive))
     ) {
       throw notFoundError(PRODUCT_ERROR_MESSAGES.NOT_FOUND);
     }
@@ -227,9 +233,10 @@ export class ProductService {
       throw notFoundError(PRODUCT_ERROR_MESSAGES.NOT_FOUND);
     }
 
-    if (data.categoryId !== undefined) {
-      await this.validateCategory(data.categoryId);
-    }
+    const categorySnapshot =
+      data.categoryId !== undefined
+        ? await this.validateCategory(data.categoryId)
+        : undefined;
     if (data.sku !== undefined && data.sku !== existing.sku) {
       if (await this.products.checkSkuExists(data.sku, id)) {
         throw conflict(PRODUCT_ERROR_MESSAGES.DUPLICATE_SKU);
@@ -244,7 +251,11 @@ export class ProductService {
     this.validateUpdatePrices(existing, data);
 
     try {
-      const product = await this.products.update(id, data);
+      const product = await this.products.update(
+        id,
+        data,
+        categorySnapshot,
+      );
       await this.invalidateMutationCaches(product, existing.slug);
       logger.info(
         {
@@ -298,7 +309,9 @@ export class ProductService {
     }
   }
 
-  private async validateCategory(categoryId: number): Promise<void> {
+  private async validateCategory(
+    categoryId: number,
+  ): Promise<{ name: string; slug: string; isActive: boolean }> {
     const category = await this.products.findCategoryById(categoryId);
     if (!category) {
       throw notFoundError(PRODUCT_ERROR_MESSAGES.INVALID_CATEGORY);
@@ -306,6 +319,11 @@ export class ProductService {
     if (!category.isActive) {
       throw badRequest(PRODUCT_ERROR_MESSAGES.INACTIVE_CATEGORY);
     }
+    return {
+      name: category.name,
+      slug: category.slug,
+      isActive: category.isActive,
+    };
   }
 
   private validateUpdatePrices(

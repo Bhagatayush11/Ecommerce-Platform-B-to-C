@@ -11,18 +11,11 @@ const productBaseSelect = {
   price: true,
   compareAtPrice: true,
   categoryId: true,
+  categorySnapshot: true,
   status: true,
   isFeatured: true,
   createdAt: true,
   updatedAt: true,
-  category: {
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      isActive: true,
-    },
-  },
 } satisfies Omit<Prisma.ProductSelect, "images">;
 
 const productImageSummarySelect = {

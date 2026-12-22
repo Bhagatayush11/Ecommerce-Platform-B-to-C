@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import type { PrismaClient } from "../../../generated/prisma";
+import { invalidateCachePattern } from "../../../src/common/utils/cache";
 import { CategoryRepository } from "../../../src/modules/categories/categories.repository";
 import { CategoryService } from "../../../src/modules/categories/categories.service";
 
@@ -93,6 +95,51 @@ describe("CategoryService", () => {
     await expect(service.update(1, { parentId: 2 })).rejects.toMatchObject({
       statusCode: 400,
     });
+  });
+
+  it("syncs product category snapshots in the category update transaction", async () => {
+    const updated = category({ name: "Books", slug: "books", isActive: false });
+    const transaction = {
+      category: { update: vi.fn().mockResolvedValue(updated) },
+      product: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
+    };
+    const prisma = {
+      $transaction: vi.fn(
+        (callback: (client: typeof transaction) => Promise<unknown>) =>
+          callback(transaction),
+      ),
+    };
+    const repository = new CategoryRepository(
+      prisma as unknown as PrismaClient,
+    );
+
+    await repository.update(1, { isActive: false });
+
+    expect(transaction.product.updateMany).toHaveBeenCalledWith({
+      where: { categoryId: 1 },
+      data: {
+        categorySnapshot: {
+          name: "Books",
+          slug: "books",
+          isActive: false,
+        },
+      },
+    });
+  });
+
+  it("invalidates product caches when category snapshot fields change", async () => {
+    const existing = category();
+    const updated = category({ name: "Consumer Electronics" });
+    const repository = repositoryMock({
+      findById: vi.fn().mockResolvedValue(existing),
+      update: vi.fn().mockResolvedValue(updated),
+    });
+    vi.mocked(invalidateCachePattern).mockClear();
+    const service = new CategoryService(repository);
+
+    await service.update(1, { name: updated.name });
+
+    expect(invalidateCachePattern).toHaveBeenCalledWith("products:v2:*");
   });
 
   it("prevents deleting a category with subcategories", async () => {

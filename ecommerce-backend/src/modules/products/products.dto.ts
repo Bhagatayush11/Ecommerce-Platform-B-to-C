@@ -1,3 +1,4 @@
+import { Prisma } from "../../../generated/prisma";
 import { Decimal } from "@prisma/client/runtime/library";
 import type {
   ProductListRecord,
@@ -5,7 +6,6 @@ import type {
 } from "./products.select";
 
 export interface ProductCategoryDTO {
-  id: number;
   name: string;
   slug: string;
   isActive: boolean;
@@ -55,6 +55,25 @@ function serializeDecimal(value: Decimal): string {
   return value.toFixed(2);
 }
 
+export function toProductCategoryDTO(
+  value: Prisma.JsonValue,
+): ProductCategoryDTO {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Stored product category snapshot is invalid.");
+  }
+
+  const { name, slug, isActive } = value;
+  if (
+    typeof name !== "string" ||
+    typeof slug !== "string" ||
+    typeof isActive !== "boolean"
+  ) {
+    throw new Error("Stored product category snapshot is invalid.");
+  }
+
+  return { name, slug, isActive };
+}
+
 function toProductFields(product: ProductRecord | ProductListRecord) {
   return {
     id: product.id,
@@ -69,12 +88,7 @@ function toProductFields(product: ProductRecord | ProductListRecord) {
       ? serializeDecimal(product.compareAtPrice)
       : null,
     categoryId: product.categoryId,
-    category: {
-      id: product.category.id,
-      name: product.category.name,
-      slug: product.category.slug,
-      isActive: product.category.isActive,
-    },
+    category: toProductCategoryDTO(product.categorySnapshot),
     status: product.status,
     isFeatured: product.isFeatured,
     createdAt: product.createdAt,

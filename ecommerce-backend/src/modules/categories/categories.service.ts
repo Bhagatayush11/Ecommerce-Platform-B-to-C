@@ -199,6 +199,13 @@ export class CategoryService {
 
     const category = await this.categories.update(id, data);
     await this.invalidateMutationCaches(category, existing.slug);
+    if (
+      data.name !== undefined ||
+      data.slug !== undefined ||
+      data.isActive !== undefined
+    ) {
+      await invalidateCachePattern("products:v2:*");
+    }
     logger.info(
       { event: "category.updated", categoryId: id, categoryName: category.name, adminUserId },
       "Admin updated a category successfully",

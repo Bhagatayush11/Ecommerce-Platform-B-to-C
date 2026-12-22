@@ -1460,9 +1460,8 @@ export const swaggerDocument: OpenAPIV3.Document = {
           categoryId: { type: "integer", minimum: 1 },
           category: {
             type: "object",
-            required: ["id", "name", "slug", "isActive"],
+            required: ["name", "slug", "isActive"],
             properties: {
-              id: { type: "integer", minimum: 1 },
               name: { type: "string" },
               slug: { type: "string" },
               isActive: { type: "boolean" },

@@ -49,6 +49,7 @@ export function CategoryManagementPage() {
         sortBy: "name",
         sortOrder: "asc",
       }),
+    enabled: isFormOpen,
   });
   const saveMutation = useMutation({
     mutationFn: async ({
@@ -173,12 +174,6 @@ export function CategoryManagementPage() {
         <ErrorMessage
           message={toApiError(categoriesQuery.error).message}
           onRetry={() => void categoriesQuery.refetch()}
-        />
-      )}
-      {parentCategoriesQuery.error && (
-        <ErrorMessage
-          message={`Could not load parent-category options: ${toApiError(parentCategoriesQuery.error).message}`}
-          onRetry={() => void parentCategoriesQuery.refetch()}
         />
       )}
       {categoriesQuery.data && categories.length === 0 && (
@@ -313,16 +308,29 @@ export function CategoryManagementPage() {
         title={editingCategory ? "Edit category" : "Create category"}
       >
         {isFormOpen && (
-          <AdminCategoryForm
-            categories={parentCategoriesQuery.data?.data ?? []}
-            key={editingCategory?.id ?? "new-category"}
-            onCancel={() => {
-              setIsFormOpen(false);
-              setEditingCategory(null);
-            }}
-            onSave={saveCategory}
-            {...(editingCategory ? { category: editingCategory } : {})}
-          />
+          <>
+            {parentCategoriesQuery.isPending && !parentCategoriesQuery.data && (
+              <LoadingState label="Loading parent-category options" />
+            )}
+            {parentCategoriesQuery.error && (
+              <ErrorMessage
+                message={`Could not load parent-category options: ${toApiError(parentCategoriesQuery.error).message}`}
+                onRetry={() => void parentCategoriesQuery.refetch()}
+              />
+            )}
+            {parentCategoriesQuery.data && (
+              <AdminCategoryForm
+                categories={parentCategoriesQuery.data.data}
+                key={editingCategory?.id ?? "new-category"}
+                onCancel={() => {
+                  setIsFormOpen(false);
+                  setEditingCategory(null);
+                }}
+                onSave={saveCategory}
+                {...(editingCategory ? { category: editingCategory } : {})}
+              />
+            )}
+          </>
         )}
       </Modal>
       <Modal
