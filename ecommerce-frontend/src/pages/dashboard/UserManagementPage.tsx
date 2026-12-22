@@ -173,7 +173,12 @@ export function UserManagementPage() {
     saveMutation.reset();
   }
 
-  const users = usersQuery.data?.data ?? [];
+  const rawUsers = usersQuery.data?.data ?? [];
+  const users = [...rawUsers].sort((a, b) => {
+    const aIsSelf = a.id === currentUser?.id ? 1 : 0;
+    const bIsSelf = b.id === currentUser?.id ? 1 : 0;
+    return bIsSelf - aIsSelf;
+  });
   const totalPages = usersQuery.data?.pagination.totalPages ?? 1;
   const totalUsers = usersQuery.data?.pagination.total ?? 0;
 
@@ -207,10 +212,7 @@ export function UserManagementPage() {
     <div className="grid gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-bold tracking-[0.18em] text-emerald-800 uppercase">
-            Administration
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
             Manage users
           </h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">

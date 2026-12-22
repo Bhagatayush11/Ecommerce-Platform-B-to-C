@@ -69,10 +69,7 @@ export function DashboardOverviewPage() {
   return (
     <div className="grid gap-8">
       <section>
-        <p className="text-xs font-bold tracking-[0.18em] text-emerald-800 uppercase">
-          Dashboard
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
           Overview
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">

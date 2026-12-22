@@ -41,7 +41,7 @@ const navigation = [
     icon: Boxes,
   },
   {
-    label: "Users",
+    label: "Manage users",
     to: "/dashboard/users",
     end: false,
     permission: ADMIN_PERMISSIONS.USERS_READ,

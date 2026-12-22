@@ -112,10 +112,12 @@ export function Navbar({ onSearch }: NavbarProps) {
               <span className="text-xl font-bold tracking-tight">Market</span>
             </Link>
 
-            <SearchBar
-              className="hidden max-w-xl flex-1 md:flex"
-              onSearch={onSearch}
-            />
+            {showStoreNavigation && (
+              <SearchBar
+                className="hidden max-w-xl flex-1 md:flex"
+                onSearch={onSearch}
+              />
+            )}
 
             <div className="flex shrink-0 items-center gap-2">
               {canAccessCart && (
@@ -212,9 +214,11 @@ export function Navbar({ onSearch }: NavbarProps) {
             </div>
           </div>
 
-          <div className="pb-3 md:hidden">
-            <SearchBar onSearch={onSearch} />
-          </div>
+          {showStoreNavigation && (
+            <div className="pb-3 md:hidden">
+              <SearchBar onSearch={onSearch} />
+            </div>
+          )}
 
           {logoutError && (
             <p

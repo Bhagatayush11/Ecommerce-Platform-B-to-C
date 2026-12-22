@@ -11,6 +11,7 @@ import { ADMIN_PERMISSIONS } from "../constants/admin.constants";
 import { StoreLayout } from "../layouts/StoreLayout";
 import { LoadingState } from "../components/common/LoadingState";
 import { RequireAdmin } from "./RequireAdmin";
+import { RequireCustomer } from "./RequireCustomer";
 import { RequireAuth } from "./RequireAuth";
 
 const HomePage = lazy(() =>
@@ -136,10 +137,7 @@ function SessionExpirationRedirect() {
 function NotFoundPage() {
   return (
     <section className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-start justify-center px-4 py-16 sm:px-6 lg:px-8">
-      <p className="text-xs font-bold tracking-[0.18em] text-emerald-800 uppercase">
-        404
-      </p>
-      <h1 className="mt-3 text-4xl font-semibold tracking-tight text-slate-950">
+      <h1 className="text-4xl font-semibold tracking-tight text-slate-950">
         Page not found
       </h1>
       <p className="mt-3 max-w-lg text-slate-600">
@@ -160,6 +158,22 @@ export function AppRouter() {
     <BrowserRouter>
       <SessionExpirationRedirect />
       <Routes>
+        <Route
+          path="/login"
+          element={
+            <Suspense fallback={<LoadingState label="Loading sign in" />}>
+              <LoginPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <Suspense fallback={<LoadingState label="Loading registration" />}>
+              <RegisterPage />
+            </Suspense>
+          }
+        />
         <Route element={<StoreLayout />}>
           <Route
             path="/"
@@ -201,22 +215,6 @@ export function AppRouter() {
               </Suspense>
             }
           />
-          <Route
-            path="/login"
-            element={
-              <Suspense fallback={<LoadingState label="Loading sign in" />}>
-                <LoginPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/register"
-            element={
-              <Suspense fallback={<LoadingState label="Loading registration" />}>
-                <RegisterPage />
-              </Suspense>
-            }
-          />
           <Route element={<RequireAuth />}>
             <Route
               path="/account"
@@ -234,38 +232,40 @@ export function AppRouter() {
                 </Suspense>
               }
             />
-            <Route
-              path="/orders"
-              element={
-                <Suspense
-                  fallback={<LoadingState label="Loading your orders" />}
-                >
-                  <MyOrdersPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/orders/:orderId"
-              element={
-                <Suspense
-                  fallback={<LoadingState label="Loading order details" />}
-                >
-                  <OrderDetailsPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/orders/:orderId/confirmation"
-              element={
-                <Suspense
-                  fallback={
-                    <LoadingState label="Loading order confirmation" />
-                  }
-                >
-                  <OrderConfirmationPage />
-                </Suspense>
-              }
-            />
+            <Route element={<RequireCustomer />}>
+              <Route
+                path="/orders"
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Loading your orders" />}
+                  >
+                    <MyOrdersPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/orders/:orderId"
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Loading order details" />}
+                  >
+                    <OrderDetailsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/orders/:orderId/confirmation"
+                element={
+                  <Suspense
+                    fallback={
+                      <LoadingState label="Loading order confirmation" />
+                    }
+                  >
+                    <OrderConfirmationPage />
+                  </Suspense>
+                }
+              />
+            </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>

@@ -99,7 +99,9 @@ function AddressCard({
 
 export function ProfilePage() {
   const profile = useUserProfile();
-  const addresses = useAddresses();
+  const isAdmin =
+    profile.data?.roles.some(({ role }) => role.name === "ADMIN") ?? false;
+  const addresses = useAddresses(Boolean(profile.data && !isAdmin));
   const updateProfile = useUpdateUserProfile();
   const createAddress = useCreateAddress();
   const updateAddress = useUpdateAddress();
@@ -203,10 +205,7 @@ export function ProfilePage() {
 
       <div className="mb-8 flex flex-wrap items-center justify-between gap-5">
         <div>
-          <p className="text-xs font-bold tracking-[0.16em] text-emerald-800 uppercase">
-            Your account
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
             Hello, {user.firstName}
           </h1>
           <p className="mt-2 text-sm text-slate-600">
@@ -256,50 +255,49 @@ export function ProfilePage() {
           <ProfileForm onSave={saveProfile} user={user} />
         </section>
 
-        <section aria-labelledby="saved-addresses-heading">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold tracking-[0.16em] text-emerald-800 uppercase">
-                Delivery details
-              </p>
-              <h2
-                className="mt-2 text-2xl font-semibold tracking-tight text-slate-950"
-                id="saved-addresses-heading"
-              >
-                Saved addresses
-              </h2>
+        {!isAdmin && (
+          <section aria-labelledby="saved-addresses-heading">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2
+                  className="text-2xl font-semibold tracking-tight text-slate-950"
+                  id="saved-addresses-heading"
+                >
+                  Saved addresses
+                </h2>
+              </div>
+              <Button onClick={openCreateAddress}>
+                <Plus aria-hidden="true" className="size-4" />
+                Add address
+              </Button>
             </div>
-            <Button onClick={openCreateAddress}>
-              <Plus aria-hidden="true" className="size-4" />
-              Add address
-            </Button>
-          </div>
 
-          {addresses.isPending ? (
-            <LoadingState label="Loading saved addresses" />
-          ) : addresses.isError ? (
-            <ErrorMessage
-              message={toApiError(addresses.error).message}
-              onRetry={() => void addresses.refetch()}
-            />
-          ) : addresses.data.length > 0 ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              {addresses.data.map((address) => (
-                <AddressCard
-                  address={address}
-                  key={address.id}
-                  onDelete={openDeleteAddress}
-                  onEdit={openEditAddress}
-                />
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              description="Add an address to keep your delivery details ready for later."
-              title="No saved addresses"
-            />
-          )}
-        </section>
+            {addresses.isPending ? (
+              <LoadingState label="Loading saved addresses" />
+            ) : addresses.isError ? (
+              <ErrorMessage
+                message={toApiError(addresses.error).message}
+                onRetry={() => void addresses.refetch()}
+              />
+            ) : addresses.data.length > 0 ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                {addresses.data.map((address) => (
+                  <AddressCard
+                    address={address}
+                    key={address.id}
+                    onDelete={openDeleteAddress}
+                    onEdit={openEditAddress}
+                  />
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                description="Add an address to keep your delivery details ready for later."
+                title="No saved addresses"
+              />
+            )}
+          </section>
+        )}
       </div>
 
       <Modal

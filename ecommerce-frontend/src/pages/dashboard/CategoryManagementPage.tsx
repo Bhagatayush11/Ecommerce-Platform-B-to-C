@@ -121,10 +121,7 @@ export function CategoryManagementPage() {
     <div className="grid gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-bold tracking-[0.18em] text-emerald-800 uppercase">
-            Catalog
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
             Categories
           </h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">

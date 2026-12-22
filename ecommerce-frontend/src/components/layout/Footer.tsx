@@ -1,5 +1,7 @@
 import { ArrowUp } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useUserProfile } from "../../hooks/useUserProfile";
+import { useAuthStore } from "../../store/auth.store";
 import { ShoppingBagAnimation } from "../common/ShoppingBagAnimation";
 
 const currentYear = new Date().getFullYear();
@@ -12,6 +14,12 @@ const quickLinks = [
 ];
 
 export function Footer() {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const user = useAuthStore((state) => state.user);
+  const profile = useUserProfile(Boolean(accessToken) && !user?.roles?.length);
+  const roles = user?.roles?.length ? user.roles : (profile.data?.roles ?? []);
+  const isAdmin = roles.some(({ role }) => role.name === "ADMIN");
+
   return (
     <footer className="border-t border-emerald-800/60 bg-emerald-950 text-white">
       <div className="mx-auto max-w-7xl px-4 pt-12 pb-8 sm:px-6 lg:px-8 lg:pt-14">
@@ -37,16 +45,18 @@ export function Footer() {
               Quick Links
             </h2>
             <ul className="mt-4 space-y-2.5 text-sm">
-              {quickLinks.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    className="text-emerald-200 transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200"
-                    to={link.to}
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
+              {quickLinks
+                .filter((link) => !isAdmin || link.to !== "/orders")
+                .map((link) => (
+                  <li key={link.label}>
+                    <Link
+                      className="text-emerald-200 transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200"
+                      to={link.to}
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
             </ul>
           </div>
 

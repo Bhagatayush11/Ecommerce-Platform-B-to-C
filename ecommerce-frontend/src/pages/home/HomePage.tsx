@@ -10,12 +10,11 @@ import { useFeaturedProducts, useLatestProducts } from "../../hooks/useProducts"
 import { toApiError } from "../../utils/api-error";
 
 function SectionHeading({
-  eyebrow,
   id,
   title,
   to,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   id: string;
   title: string;
   to?: string;
@@ -23,11 +22,8 @@ function SectionHeading({
   return (
     <div className="mb-6 flex items-end justify-between gap-4 sm:mb-8">
       <div>
-        <p className="text-xs font-bold tracking-[0.16em] text-emerald-800 uppercase">
-          {eyebrow}
-        </p>
         <h2
-          className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl"
+          className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl"
           id={id}
         >
           {title}

@@ -18,7 +18,7 @@ export function ShoppingBagAnimation({
       renderer: "svg",
       loop: true,
       autoplay: true,
-      path: "/animations/ShoppingBag.json",
+      path: "/animations/logo.json",
     });
 
     return () => animation.destroy();

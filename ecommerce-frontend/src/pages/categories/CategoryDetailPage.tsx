@@ -39,10 +39,7 @@ export function CategoryDetailPage() {
             )}
           </div>
           <div className="flex flex-col justify-center p-6 sm:p-10 lg:p-14">
-            <p className="text-xs font-bold tracking-[0.16em] text-emerald-800 uppercase">
-              Store category
-            </p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+            <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
               {category.data.name}
             </h1>
             {category.data.description && (

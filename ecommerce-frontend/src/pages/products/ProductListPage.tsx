@@ -223,10 +223,7 @@ export function ProductListPage() {
       </nav>
 
       <div className="mb-7 max-w-3xl">
-        <p className="text-xs font-bold tracking-[0.16em] text-emerald-800 uppercase">
-          Product collection
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
           {title}
         </h1>
         {selectedCategory?.description && (

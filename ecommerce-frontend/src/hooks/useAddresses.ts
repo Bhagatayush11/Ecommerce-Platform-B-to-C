@@ -5,10 +5,11 @@ import { userProfileQueryKey } from "./useUserProfile";
 
 export const addressesQueryKey = ["user", "addresses"] as const;
 
-export function useAddresses() {
+export function useAddresses(enabled = true) {
   return useQuery({
     queryKey: addressesQueryKey,
     queryFn: addressService.list,
+    enabled,
   });
 }
 

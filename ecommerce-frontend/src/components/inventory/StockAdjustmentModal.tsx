@@ -96,7 +96,15 @@ export function StockAdjustmentModal({
         setFieldErrors(nextErrors);
         return;
       }
-      await onAddStock(item.productId, parsed.data);
+      await onAddStock(item.productId, {
+        quantity: parsed.data.quantity,
+        ...(parsed.data.reason !== undefined
+          ? { reason: parsed.data.reason }
+          : {}),
+        ...(parsed.data.lowStockThreshold !== undefined
+          ? { lowStockThreshold: parsed.data.lowStockThreshold }
+          : {}),
+      });
       return;
     }
 
@@ -144,7 +152,13 @@ export function StockAdjustmentModal({
       });
       return;
     }
-    await onAdjustStock(item.productId, parsed.data);
+    await onAdjustStock(item.productId, {
+      adjustment: parsed.data.adjustment,
+      reason: parsed.data.reason,
+      ...(parsed.data.lowStockThreshold !== undefined
+        ? { lowStockThreshold: parsed.data.lowStockThreshold }
+        : {}),
+    });
   }
 
   return (
