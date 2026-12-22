@@ -69,18 +69,39 @@ export class CategoryRepository {
   }
 
   update(id: number, data: UpdateCategoryInput): Promise<CategoryRecord> {
-    return this.prisma.category.update({
-      where: { id },
-      data: {
-        ...(data.name !== undefined ? { name: data.name } : {}),
-        ...(data.slug !== undefined ? { slug: data.slug } : {}),
-        ...(data.description !== undefined
-          ? { description: data.description }
-          : {}),
-        ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl } : {}),
-        ...(data.parentId !== undefined ? { parentId: data.parentId } : {}),
-        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-      },
+    return this.prisma.$transaction(async (transaction) => {
+      const category = await transaction.category.update({
+        where: { id },
+        data: {
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.slug !== undefined ? { slug: data.slug } : {}),
+          ...(data.description !== undefined
+            ? { description: data.description }
+            : {}),
+          ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl } : {}),
+          ...(data.parentId !== undefined ? { parentId: data.parentId } : {}),
+          ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+        },
+      });
+
+      if (
+        data.name !== undefined ||
+        data.slug !== undefined ||
+        data.isActive !== undefined
+      ) {
+        await transaction.product.updateMany({
+          where: { categoryId: id },
+          data: {
+            categorySnapshot: {
+              name: category.name,
+              slug: category.slug,
+              isActive: category.isActive,
+            },
+          },
+        });
+      }
+
+      return category;
     });
   }
 

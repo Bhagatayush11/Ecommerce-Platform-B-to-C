@@ -10,11 +10,15 @@ import {
   ProductListRecord,
   ProductRecord,
 } from "./products.select";
+import type { ProductCategoryDTO } from "./products.dto";
 
 export class ProductRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  create(data: CreateProductInput): Promise<ProductRecord> {
+  create(
+    data: CreateProductInput,
+    categorySnapshot: ProductCategoryDTO,
+  ): Promise<ProductRecord> {
     return this.prisma.product.create({
       data: {
         name: data.name,
@@ -29,6 +33,11 @@ export class ProductRepository {
             ? null
             : new Prisma.Decimal(data.compareAtPrice),
         categoryId: data.categoryId,
+        categorySnapshot: {
+          name: categorySnapshot.name,
+          slug: categorySnapshot.slug,
+          isActive: categorySnapshot.isActive,
+        },
         status: data.status,
         isFeatured: data.isFeatured,
       },
@@ -52,10 +61,12 @@ export class ProductRepository {
 
   findCategoryById(
     id: number,
-  ): Promise<{ id: number; isActive: boolean } | null> {
+  ): Promise<
+    { id: number; name: string; slug: string; isActive: boolean } | null
+  > {
     return this.prisma.category.findUnique({
       where: { id },
-      select: { id: true, isActive: true },
+      select: { id: true, name: true, slug: true, isActive: true },
     });
   }
 
@@ -71,7 +82,7 @@ export class ProductRepository {
 
     if (!includeAllStatuses) {
       where.status = "ACTIVE";
-      where.category = { isActive: true };
+      where.categorySnapshot = { path: "$.isActive", equals: true };
     } else if (filters.status !== undefined) {
       where.status = filters.status;
     }
@@ -124,7 +135,7 @@ export class ProductRepository {
     const where: Prisma.ProductWhereInput = {
       status: "ACTIVE",
       isFeatured: true,
-      category: { isActive: true },
+      categorySnapshot: { path: "$.isActive", equals: true },
     };
     const [data, total] = await this.prisma.$transaction([
       this.prisma.product.findMany({
@@ -139,7 +150,11 @@ export class ProductRepository {
     return { data, total };
   }
 
-  update(id: string, data: UpdateProductInput): Promise<ProductRecord> {
+  update(
+    id: string,
+    data: UpdateProductInput,
+    categorySnapshot?: ProductCategoryDTO,
+  ): Promise<ProductRecord> {
     return this.prisma.product.update({
       where: { id },
       data: {
@@ -166,6 +181,15 @@ export class ProductRepository {
           : {}),
         ...(data.categoryId !== undefined
           ? { categoryId: data.categoryId }
+          : {}),
+        ...(categorySnapshot
+          ? {
+              categorySnapshot: {
+                name: categorySnapshot.name,
+                slug: categorySnapshot.slug,
+                isActive: categorySnapshot.isActive,
+              },
+            }
           : {}),
         ...(data.status !== undefined ? { status: data.status } : {}),
         ...(data.isFeatured !== undefined

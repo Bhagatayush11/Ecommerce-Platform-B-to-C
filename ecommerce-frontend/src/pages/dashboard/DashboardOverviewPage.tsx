@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import {
   ArrowRight,
   Boxes,
@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ADMIN_PERMISSIONS } from "../../constants/admin.constants";
-import { categoryService } from "../../services/category.service";
 import { productService } from "../../services/product.service";
 import { useAuthStore } from "../../store/auth.store";
 import type { ProductStatus } from "../../types/catalog";
@@ -45,25 +44,15 @@ export function DashboardOverviewPage() {
       enabled: canReadProducts,
     })),
   });
-  const categoryCount = useQuery({
-    queryKey: ["admin", "dashboard", "categories"],
-    queryFn: () => categoryService.list({ page: 1, limit: 1 }),
-    enabled: canManageCategories,
-  });
-
   const productError = productCounts.find((query) => query.error)?.error;
-  const requestError = productError ?? categoryCount.error;
+  const requestError = productError;
   const isLoading =
-    (canReadProducts && productCounts.some((query) => query.isPending)) ||
-    (canManageCategories && categoryCount.isPending);
+    canReadProducts && productCounts.some((query) => query.isPending);
 
   async function retryRequests() {
-    await Promise.all([
-      ...(canReadProducts
-        ? productCounts.map((query) => query.refetch())
-        : []),
-      ...(canManageCategories ? [categoryCount.refetch()] : []),
-    ]);
+    await Promise.all(
+      canReadProducts ? productCounts.map((query) => query.refetch()) : [],
+    );
   }
 
   return (
@@ -73,8 +62,8 @@ export function DashboardOverviewPage() {
           Overview
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-          A live snapshot of your catalog, loaded from the backend product and
-          category list endpoints.
+          A live snapshot of your catalog, loaded from the backend product list
+          endpoint.
         </p>
       </section>
 
@@ -87,7 +76,7 @@ export function DashboardOverviewPage() {
 
       <section
         aria-label="Catalog summary"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
         {canReadProducts &&
           productStatuses.map(({ icon: Icon, label, status }, index) => {
@@ -110,21 +99,6 @@ export function DashboardOverviewPage() {
               </article>
             );
           })}
-        {canManageCategories && (
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-medium text-slate-600">Categories</p>
-              <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-900">
-                <FolderTree aria-hidden="true" className="size-5" />
-              </span>
-            </div>
-            <p className="mt-5 text-3xl font-semibold tracking-tight text-slate-950">
-              {isLoading
-                ? "—"
-                : (categoryCount.data?.pagination.total ?? "—")}
-            </p>
-          </article>
-        )}
       </section>
 
       {!canReadProducts && !canManageCategories && !canReadUsers && (
@@ -214,8 +188,8 @@ export function DashboardOverviewPage() {
       </section>
       <p className="text-xs leading-5 text-slate-500">
         The backend does not expose a dedicated analytics endpoint. These
-        counts use the catalog pagination totals and only load for permissions
-        your account has.
+        product counts use catalog pagination totals and only load for
+        permissions your account has.
       </p>
     </div>
   );

@@ -119,6 +119,16 @@ async function seedProductsForCategory(
   categoryId: number,
   categoryNumber: number,
 ): Promise<number> {
+  const categorySnapshot = await prisma.category.findUnique({
+    where: { id: categoryId },
+    select: { name: true, slug: true, isActive: true },
+  });
+  if (!categorySnapshot) {
+    throw new Error(
+      `Category ${categoryId} was not found while seeding products.`,
+    );
+  }
+
   for (const productNumber of [1, 2]) {
     const slug = `${category.slug}-sample-product-${productNumber}`;
     const sku = `SEED-${category.slug.toUpperCase()}-${productNumber}`;
@@ -133,6 +143,7 @@ async function seedProductsForCategory(
       price,
       compareAtPrice,
       categoryId,
+      categorySnapshot,
       status: "ACTIVE" as const,
       isFeatured: productNumber === 1,
     };

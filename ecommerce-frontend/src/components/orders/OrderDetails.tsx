@@ -13,6 +13,7 @@ interface OrderDetailsProps {
   order: OrderDetail;
   customer?: AdminOrderCustomer;
   actions?: React.ReactNode;
+  showSku?: boolean;
 }
 
 function formatDateTime(value: string): string {
@@ -54,7 +55,12 @@ function AddressBlock({
   );
 }
 
-export function OrderDetails({ order, customer, actions }: OrderDetailsProps) {
+export function OrderDetails({
+  order,
+  customer,
+  actions,
+  showSku = false,
+}: OrderDetailsProps) {
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -87,7 +93,7 @@ export function OrderDetails({ order, customer, actions }: OrderDetailsProps) {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
-          <OrderItems items={order.items} />
+          <OrderItems items={order.items} showSku={showSku} />
           <OrderStatusTimeline
             currentStatus={order.status}
             history={order.statusHistory}

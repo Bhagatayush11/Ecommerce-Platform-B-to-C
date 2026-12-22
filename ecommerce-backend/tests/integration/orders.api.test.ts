@@ -87,6 +87,10 @@ async function createProduct(price: string, availableStock: number) {
     createdCategoryId = category.id;
   }
 
+  const categorySnapshot = await prisma.category.findUniqueOrThrow({
+    where: { id: createdCategoryId },
+    select: { name: true, slug: true, isActive: true },
+  });
   const product = await prisma.product.create({
     data: {
       name: "Orders Test Product",
@@ -94,6 +98,7 @@ async function createProduct(price: string, availableStock: number) {
       sku: `ORD-P-${randomUUID()}`,
       price: new Prisma.Decimal(price),
       categoryId: createdCategoryId,
+      categorySnapshot,
       status: "ACTIVE",
     },
     select: { id: true },

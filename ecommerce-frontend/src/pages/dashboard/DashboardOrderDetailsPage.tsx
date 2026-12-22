@@ -161,6 +161,7 @@ export function DashboardOrderDetailsPage() {
             }
             customer={order.customer}
             order={order}
+            showSku
           />
 
           <Modal

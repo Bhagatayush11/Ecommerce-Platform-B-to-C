@@ -83,7 +83,7 @@ describe("Product Images API", () => {
         name: "Product Image API Test",
         slug: `product-image-api-${randomUUID()}`,
       },
-      select: { id: true },
+      select: { id: true, name: true, slug: true, isActive: true },
     });
     categoryId = category.id;
     const product = await prisma.product.create({
@@ -93,6 +93,11 @@ describe("Product Images API", () => {
         sku: `IMAGE-API-${randomUUID()}`,
         price: "10.00",
         categoryId: category.id,
+        categorySnapshot: {
+          name: category.name,
+          slug: category.slug,
+          isActive: category.isActive,
+        },
         status: "ACTIVE",
       },
       select: { id: true },

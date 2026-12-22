@@ -119,9 +119,6 @@ export function CartItem({
                   {item.productName}
                 </h3>
               )}
-              {item.sku && (
-                <p className="mt-0.5 text-xs text-slate-500">SKU: {item.sku}</p>
-              )}
               <p className="mt-1.5 text-sm font-medium text-slate-700">
                 {formatPrice(item.unitPrice)}{" "}
                 <span className="font-normal text-slate-500">each</span>

@@ -92,7 +92,7 @@ export function ProductManagementPage() {
         sortBy: "name",
         sortOrder: "asc",
       }),
-    enabled: canCreate || canUpdate,
+    enabled: isFormOpen && (canCreate || canUpdate),
   });
   const saveMutation = useMutation({
     mutationFn: async ({
@@ -172,7 +172,6 @@ export function ProductManagementPage() {
         </div>
         {canCreate && (
           <Button
-            disabled={categoriesQuery.isPending || categoriesQuery.isError}
             onClick={() => {
               setEditingProduct(null);
               setIsFormOpen(true);
@@ -235,17 +234,6 @@ export function ProductManagementPage() {
           onRetry={() => void productsQuery.refetch()}
         />
       )}
-      {categoriesQuery.error && (
-        <ErrorMessage
-          message={`Could not load active categories for product forms: ${toApiError(categoriesQuery.error).message}`}
-          onRetry={() => void categoriesQuery.refetch()}
-        />
-      )}
-      {productsQuery.data &&
-        categoriesQuery.isPending &&
-        (canCreate || canUpdate) && (
-          <LoadingState label="Loading product form categories" />
-        )}
       {productsQuery.data && products.length === 0 && (
         <EmptyState
           description="Try a different search or status, or create a product if your permissions allow it."
@@ -395,16 +383,29 @@ export function ProductManagementPage() {
         title={editingProduct ? "Edit product" : "Create product"}
       >
         {isFormOpen && (
-          <AdminProductForm
-            categories={categoriesQuery.data?.data ?? []}
-            key={editingProduct?.id ?? "new-product"}
-            onCancel={() => {
-              setIsFormOpen(false);
-              setEditingProduct(null);
-            }}
-            onSave={saveProduct}
-            {...(editingProduct ? { product: editingProduct } : {})}
-          />
+          <>
+            {categoriesQuery.isPending && !categoriesQuery.data && (
+              <LoadingState label="Loading product form categories" />
+            )}
+            {categoriesQuery.error && (
+              <ErrorMessage
+                message={`Could not load active categories for product forms: ${toApiError(categoriesQuery.error).message}`}
+                onRetry={() => void categoriesQuery.refetch()}
+              />
+            )}
+            {categoriesQuery.data && (
+              <AdminProductForm
+                categories={categoriesQuery.data.data}
+                key={editingProduct?.id ?? "new-product"}
+                onCancel={() => {
+                  setIsFormOpen(false);
+                  setEditingProduct(null);
+                }}
+                onSave={saveProduct}
+                {...(editingProduct ? { product: editingProduct } : {})}
+              />
+            )}
+          </>
         )}
       </Modal>
       <Modal

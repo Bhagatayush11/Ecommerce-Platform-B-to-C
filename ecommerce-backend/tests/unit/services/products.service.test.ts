@@ -21,8 +21,7 @@ function product(overrides: Record<string, unknown> = {}) {
     price: { toFixed: () => "4999.00" },
     compareAtPrice: { toFixed: () => "5999.00" },
     categoryId: 1,
-    category: {
-      id: 1,
+    categorySnapshot: {
       name: "Electronics",
       slug: "electronics",
       isActive: true,
@@ -45,6 +44,8 @@ function repositoryMock(overrides: Record<string, unknown>) {
     findFeatured: vi.fn(),
     findCategoryById: vi.fn().mockResolvedValue({
       id: 1,
+      name: "Electronics",
+      slug: "electronics",
       isActive: true,
     }),
     update: vi.fn(),
@@ -74,6 +75,15 @@ describe("ProductService", () => {
     });
 
     expect(result.slug).toBe("wireless-headphones");
+    expect(result.category).toEqual({
+      name: "Electronics",
+      slug: "electronics",
+      isActive: true,
+    });
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: 1 }),
+      { name: "Electronics", slug: "electronics", isActive: true },
+    );
   });
 
   it("rejects duplicate SKU", async () => {
@@ -98,6 +108,8 @@ describe("ProductService", () => {
     const repository = repositoryMock({
       findCategoryById: vi.fn().mockResolvedValue({
         id: 1,
+        name: "Electronics",
+        slug: "electronics",
         isActive: false,
       }),
     });
@@ -113,6 +125,41 @@ describe("ProductService", () => {
         isFeatured: false,
       }),
     ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("refreshes the category snapshot when a product is reassigned", async () => {
+    const updated = product({
+      categoryId: 2,
+      categorySnapshot: {
+        name: "Books",
+        slug: "books",
+        isActive: true,
+      },
+    });
+    const repository = repositoryMock({
+      findById: vi.fn().mockResolvedValue(product()),
+      findCategoryById: vi.fn().mockResolvedValue({
+        id: 2,
+        name: "Books",
+        slug: "books",
+        isActive: true,
+      }),
+      update: vi.fn().mockResolvedValue(updated),
+    });
+    const service = new ProductService(repository);
+
+    const result = await service.update("product_1", { categoryId: 2 });
+
+    expect(result.category).toEqual({
+      name: "Books",
+      slug: "books",
+      isActive: true,
+    });
+    expect(repository.update).toHaveBeenCalledWith(
+      "product_1",
+      { categoryId: 2 },
+      { name: "Books", slug: "books", isActive: true },
+    );
   });
 
   it("archives a product instead of deleting it", async () => {
