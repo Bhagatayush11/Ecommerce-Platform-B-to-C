@@ -12,7 +12,6 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "../common/Button";
 import { SearchBar } from "../common/SearchBar";
-import { ShoppingBagAnimation } from "../common/ShoppingBagAnimation";
 import { CART_QUERY_KEY } from "../../constants/cart.constants";
 import { ORDERS_QUERY_KEYS } from "../../constants/orders.constants";
 import { useCanAccessCart, useCart } from "../../hooks/useCart";
@@ -107,7 +106,15 @@ export function Navbar({ onSearch }: NavbarProps) {
               to="/"
             >
               <span className="flex size-10 items-center justify-center rounded-full bg-emerald-200 text-emerald-950">
-                <ShoppingBagAnimation className="size-7" />
+                <img
+                  alt=""
+                  aria-hidden="true"
+                  className="block size-7 shrink-0 object-contain"
+                  draggable={false}
+                  height={28}
+                  src="/market-logo.png"
+                  width={28}
+                />
               </span>
               <span className="text-xl font-bold tracking-tight">Market</span>
             </Link>
