@@ -274,10 +274,6 @@ export function ProductDetailPage() {
           <div className="mt-7 border-y border-slate-200 py-5">
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-slate-500">SKU</dt>
-                <dd className="mt-1 font-medium text-slate-900">{item.sku}</dd>
-              </div>
-              <div>
                 <dt className="text-slate-500">Category</dt>
                 <dd className="mt-1 font-medium text-slate-900">
                   {item.category.name}

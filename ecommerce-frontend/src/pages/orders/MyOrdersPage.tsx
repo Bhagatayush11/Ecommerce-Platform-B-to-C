@@ -36,7 +36,7 @@ export function MyOrdersPage() {
   const pagination = ordersQuery.data?.pagination;
 
   return (
-    <section className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+    <section className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <div className="mb-8">
         <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
           {ORDER_MESSAGES.CUSTOMER_PAGE_TITLE}
@@ -62,7 +62,7 @@ export function MyOrdersPage() {
           onRetry={() => void ordersQuery.refetch()}
         />
       ) : orders.length === 0 ? (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <EmptyState
             description={ORDER_MESSAGES.EMPTY_CUSTOMER_DESCRIPTION}
             title={ORDER_MESSAGES.EMPTY_CUSTOMER_TITLE}
