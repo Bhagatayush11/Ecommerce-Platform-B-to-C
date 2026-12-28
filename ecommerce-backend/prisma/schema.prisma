@@ -41,15 +41,11 @@ enum InventoryTransactionType {
   STOCK_ADJUSTED
 }
 
-enum OrderStatus {
-  PENDING
-  CONFIRMED
-  PROCESSING
-  SHIPPED
-  OUT_FOR_DELIVERY
-  DELIVERED
-  CANCELLED
-  FAILED
+enum OrderStatusActorType {
+  CUSTOMER
+  ADMIN
+  SYSTEM
+  WEBHOOK
 }
 
 enum PaymentStatus {
@@ -58,6 +54,55 @@ enum PaymentStatus {
   FAILED
   REFUNDED
   PARTIALLY_REFUNDED
+}
+
+enum PaymentProvider {
+  RAZORPAY
+  STRIPE
+  PAYPAL
+}
+
+enum PaymentAttemptStatus {
+  CREATED
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  CANCELLED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentTransactionType {
+  CREATE
+  AUTHORIZE
+  CAPTURE
+  FAIL
+  CANCEL
+  REFUND
+  VERIFY
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum WebhookProcessingStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum PaymentActorType {
+  CUSTOMER
+  ADMIN
+  SYSTEM
+  WEBHOOK
 }
 
 model User {
@@ -80,6 +125,7 @@ model User {
   inventoryTransactions InventoryTransaction[]
   cart                  Cart?
   orders                Order[]
+  payments              Payment[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -325,13 +371,27 @@ model CartItem {
   @@map("cart_items")
 }
 
+model OrderStatusLookup {
+  code       String   @id @db.VarChar(30)
+  label      String   @db.VarChar(100)
+  isTerminal Boolean  @default(false) @map("is_terminal")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  orders                 Order[]
+  previousHistoryEntries OrderStatusHistory[] @relation("OrderStatusHistoryPrevious")
+  newHistoryEntries      OrderStatusHistory[] @relation("OrderStatusHistoryNew")
+
+  @@map("order_statuses")
+}
+
 model Order {
   id                 String        @id @default(cuid()) @db.VarChar(30)
   orderNumber        String        @unique @map("order_number") @db.VarChar(40)
   userId             String        @map("user_id") @db.VarChar(30)
   idempotencyKey     String?       @map("idempotency_key") @db.VarChar(100)
-  status             OrderStatus   @default(PENDING)
+  status             String        @default("PENDING") @db.VarChar(30)
   paymentStatus      PaymentStatus @default(PENDING) @map("payment_status")
+  paidAt             DateTime?     @map("paid_at")
   subtotal           Decimal       @db.Decimal(12, 2)
   discountAmount     Decimal       @default(0) @map("discount_amount") @db.Decimal(12, 2)
   shippingAmount     Decimal       @default(0) @map("shipping_amount") @db.Decimal(12, 2)
@@ -347,8 +407,11 @@ model Order {
   updatedAt          DateTime      @updatedAt @map("updated_at")
 
   user          User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  statusRef     OrderStatusLookup    @relation(fields: [status], references: [code], onDelete: Restrict, onUpdate: Cascade)
   items         OrderItem[]
   statusHistory OrderStatusHistory[]
+  payments      Payment[]
+  refunds       Refund[]
 
   @@unique([userId, idempotencyKey])
   @@index([userId])
@@ -378,16 +441,178 @@ model OrderItem {
 }
 
 model OrderStatusHistory {
-  id             String       @id @default(cuid()) @db.VarChar(30)
-  orderId        String       @map("order_id") @db.VarChar(30)
-  previousStatus OrderStatus? @map("previous_status")
-  newStatus      OrderStatus  @map("new_status")
-  changedBy      String?      @map("changed_by") @db.VarChar(30)
-  reason         String?      @db.VarChar(500)
-  createdAt      DateTime     @default(now()) @map("created_at")
+  id             String               @id @default(cuid()) @db.VarChar(30)
+  orderId        String               @map("order_id") @db.VarChar(30)
+  previousStatus String?              @map("previous_status") @db.VarChar(30)
+  newStatus      String               @map("new_status") @db.VarChar(30)
+  actorType      OrderStatusActorType @default(SYSTEM) @map("actor_type")
+  changedBy      String?              @map("changed_by") @db.VarChar(30)
+  reason         String?              @db.VarChar(500)
+  createdAt      DateTime             @default(now()) @map("created_at")
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order             Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  previousStatusRef OrderStatusLookup? @relation("OrderStatusHistoryPrevious", fields: [previousStatus], references: [code], onDelete: Restrict, onUpdate: Cascade)
+  newStatusRef      OrderStatusLookup  @relation("OrderStatusHistoryNew", fields: [newStatus], references: [code], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([orderId, createdAt])
+  @@index([previousStatus])
+  @@index([newStatus])
   @@map("order_status_history")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid()) @db.VarChar(30)
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String   @map("entity_id") @db.VarChar(30)
+  action     String   @db.VarChar(100)
+  actorId    String?  @map("actor_id") @db.VarChar(30)
+  oldValue   Json?    @map("old_value")
+  newValue   Json?    @map("new_value")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action])
+  @@map("order_audit_logs")
+}
+
+model Payment {
+  id                String               @id @default(cuid()) @db.VarChar(30)
+  orderId           String               @map("order_id") @db.VarChar(30)
+  userId            String               @map("user_id") @db.VarChar(30)
+  provider          PaymentProvider
+  providerOrderId   String?              @map("provider_order_id") @db.VarChar(150)
+  providerPaymentId String?              @map("provider_payment_id") @db.VarChar(150)
+  providerSessionId String?              @map("provider_session_id") @db.VarChar(200)
+  amount            Decimal              @db.Decimal(12, 2)
+  currency          String               @db.VarChar(10)
+  status            PaymentAttemptStatus @default(CREATED)
+  capturedAmount    Decimal              @default(0) @map("captured_amount") @db.Decimal(12, 2)
+  refundedAmount    Decimal              @default(0) @map("refunded_amount") @db.Decimal(12, 2)
+  failureCode       String?              @map("failure_code") @db.VarChar(100)
+  failureReason     String?              @map("failure_reason") @db.VarChar(500)
+  idempotencyKey    String?              @map("idempotency_key") @db.VarChar(100)
+  metadata          Json?
+  authorizedAt      DateTime?            @map("authorized_at")
+  capturedAt        DateTime?            @map("captured_at")
+  failedAt          DateTime?            @map("failed_at")
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
+
+  order         Order                  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  user          User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions  PaymentTransaction[]
+  refunds       Refund[]
+  statusHistory PaymentStatusHistory[]
+  webhookEvents PaymentWebhookEvent[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([orderId])
+  @@index([userId])
+  @@index([provider, providerOrderId])
+  @@index([provider, providerPaymentId])
+  @@index([provider, providerSessionId])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+model PaymentTransaction {
+  id                    String                 @id @default(cuid()) @db.VarChar(30)
+  paymentId             String                 @map("payment_id") @db.VarChar(30)
+  type                  PaymentTransactionType
+  providerTransactionId String?                @map("provider_transaction_id") @db.VarChar(150)
+  amount                Decimal                @db.Decimal(12, 2)
+  currency              String                 @db.VarChar(10)
+  status                String                 @db.VarChar(50)
+  failureReason         String?                @map("failure_reason") @db.VarChar(500)
+  metadata              Json?
+  createdAt             DateTime               @default(now()) @map("created_at")
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
+  @@index([providerTransactionId])
+  @@index([type])
+  @@map("payment_transactions")
+}
+
+model Refund {
+  id               String          @id @default(cuid()) @db.VarChar(30)
+  paymentId        String          @map("payment_id") @db.VarChar(30)
+  orderId          String          @map("order_id") @db.VarChar(30)
+  provider         PaymentProvider
+  providerRefundId String?         @map("provider_refund_id") @db.VarChar(150)
+  amount           Decimal         @db.Decimal(12, 2)
+  currency         String          @db.VarChar(10)
+  status           RefundStatus    @default(PENDING)
+  reason           String?         @db.VarChar(500)
+  idempotencyKey   String          @unique @map("idempotency_key") @db.VarChar(100)
+  initiatedBy      String?         @map("initiated_by") @db.VarChar(30)
+  failureReason    String?         @map("failure_reason") @db.VarChar(500)
+  metadata         Json?
+  processedAt      DateTime?       @map("processed_at")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId, createdAt])
+  @@index([orderId])
+  @@index([provider, providerRefundId])
+  @@index([status, createdAt])
+  @@map("refunds")
+}
+
+model PaymentWebhookEvent {
+  id               String                  @id @default(cuid()) @db.VarChar(30)
+  provider         PaymentProvider
+  providerEventId  String                  @map("provider_event_id") @db.VarChar(191)
+  eventType        String                  @map("event_type") @db.VarChar(150)
+  paymentId        String?                 @map("payment_id") @db.VarChar(30)
+  processingStatus WebhookProcessingStatus @default(RECEIVED) @map("processing_status")
+  receivedAt       DateTime                @default(now()) @map("received_at")
+  processedAt      DateTime?               @map("processed_at")
+  retryCount       Int                     @default(0) @map("retry_count") @db.UnsignedInt
+  errorMessage     String?                 @map("error_message") @db.VarChar(1000)
+  payloadSummary   Json?                   @map("payload_summary")
+
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, providerEventId])
+  @@index([processingStatus, receivedAt])
+  @@index([paymentId])
+  @@map("payment_webhook_events")
+}
+
+model PaymentStatusHistory {
+  id             String                @id @default(cuid()) @db.VarChar(30)
+  paymentId      String                @map("payment_id") @db.VarChar(30)
+  previousStatus PaymentAttemptStatus? @map("previous_status")
+  newStatus      PaymentAttemptStatus  @map("new_status")
+  actorType      PaymentActorType      @default(SYSTEM) @map("actor_type")
+  actorId        String?               @map("actor_id") @db.VarChar(30)
+  reason         String?               @db.VarChar(500)
+  createdAt      DateTime              @default(now()) @map("created_at")
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
+  @@map("payment_status_history")
+}
+
+model PaymentAuditLog {
+  id         String   @id @default(cuid()) @db.VarChar(30)
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String   @map("entity_id") @db.VarChar(30)
+  action     String   @db.VarChar(100)
+  actorId    String?  @map("actor_id") @db.VarChar(30)
+  oldValue   Json?    @map("old_value")
+  newValue   Json?    @map("new_value")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action])
+  @@map("payment_audit_logs")
 }

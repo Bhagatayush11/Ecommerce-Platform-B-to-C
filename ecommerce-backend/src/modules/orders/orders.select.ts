@@ -18,6 +18,7 @@ export const orderStatusHistorySelect = {
   orderId: true,
   previousStatus: true,
   newStatus: true,
+  actorType: true,
   changedBy: true,
   reason: true,
   createdAt: true,
@@ -63,6 +64,10 @@ export const orderDetailSelect = {
     },
   },
 } satisfies Prisma.OrderSelect;
+
+export type OrderStatusHistoryRecord = Prisma.OrderStatusHistoryGetPayload<{
+  select: typeof orderStatusHistorySelect;
+}>;
 
 export type OrderSummaryRecord = Prisma.OrderGetPayload<{
   select: typeof orderSummarySelect;

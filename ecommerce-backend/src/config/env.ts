@@ -1,6 +1,6 @@
 import { config } from "dotenv";
 import { z } from "zod";
-import { APP_CONSTANTS } from "../common/constants";
+import { APP_CONSTANTS, PAYMENT_CONSTANTS } from "../common/constants";
 
 config();
 
@@ -174,6 +174,35 @@ export const envSchema = z
     CLOUDINARY_CLOUD_NAME: optionalText,
     CLOUDINARY_API_KEY: optionalText,
     CLOUDINARY_API_SECRET: optionalPassword,
+
+    RAZORPAY_KEY_ID: optionalText,
+    RAZORPAY_KEY_SECRET: optionalPassword,
+    RAZORPAY_WEBHOOK_SECRET: optionalPassword,
+
+    STRIPE_SECRET_KEY: optionalPassword,
+    STRIPE_WEBHOOK_SECRET: optionalPassword,
+    STRIPE_PUBLISHABLE_KEY: optionalText,
+
+    PAYPAL_CLIENT_ID: optionalText,
+    PAYPAL_CLIENT_SECRET: optionalPassword,
+    PAYPAL_WEBHOOK_ID: optionalText,
+    PAYPAL_MODE: z.preprocess(
+      blankToUndefined,
+      z.enum(["sandbox", "live"]).default("sandbox"),
+    ),
+
+    PAYMENT_STALE_PENDING_MINUTES: defaultedBoundedPositiveInteger(
+      PAYMENT_CONSTANTS.DEFAULT_STALE_PENDING_MINUTES,
+      1440,
+    ),
+    PAYMENT_RECONCILIATION_MAX_RETRIES: defaultedBoundedPositiveInteger(
+      PAYMENT_CONSTANTS.DEFAULT_RECONCILIATION_MAX_RETRIES,
+      20,
+    ),
+    PAYMENT_RECONCILIATION_BATCH_SIZE: defaultedBoundedPositiveInteger(
+      PAYMENT_CONSTANTS.DEFAULT_RECONCILIATION_BATCH_SIZE,
+      PAYMENT_CONSTANTS.MAX_RECONCILIATION_BATCH_SIZE,
+    ),
     PRODUCT_IMAGE_MAX_FILE_SIZE_BYTES: defaultedBoundedPositiveInteger(
       5 * 1024 * 1024,
       20 * 1024 * 1024,
@@ -209,6 +238,47 @@ export const envSchema = z
         path: ["CLOUDINARY_CLOUD_NAME"],
         message:
           "CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET must be configured together",
+      });
+    }
+
+    const razorpayCount = [
+      data.RAZORPAY_KEY_ID,
+      data.RAZORPAY_KEY_SECRET,
+      data.RAZORPAY_WEBHOOK_SECRET,
+    ].filter(Boolean).length;
+    if (razorpayCount !== 0 && razorpayCount !== 3) {
+      context.addIssue({
+        code: "custom",
+        path: ["RAZORPAY_KEY_ID"],
+        message:
+          "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and RAZORPAY_WEBHOOK_SECRET must be configured together",
+      });
+    }
+
+    const stripeCount = [
+      data.STRIPE_SECRET_KEY,
+      data.STRIPE_WEBHOOK_SECRET,
+    ].filter(Boolean).length;
+    if (stripeCount !== 0 && stripeCount !== 2) {
+      context.addIssue({
+        code: "custom",
+        path: ["STRIPE_SECRET_KEY"],
+        message:
+          "STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be configured together",
+      });
+    }
+
+    const paypalCount = [
+      data.PAYPAL_CLIENT_ID,
+      data.PAYPAL_CLIENT_SECRET,
+      data.PAYPAL_WEBHOOK_ID,
+    ].filter(Boolean).length;
+    if (paypalCount !== 0 && paypalCount !== 3) {
+      context.addIssue({
+        code: "custom",
+        path: ["PAYPAL_CLIENT_ID"],
+        message:
+          "PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, and PAYPAL_WEBHOOK_ID must be configured together",
       });
     }
 

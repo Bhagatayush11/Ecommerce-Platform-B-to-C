@@ -12,6 +12,9 @@ export const PERMISSIONS = {
   ORDERS_READ: "orders:read",
   ORDERS_UPDATE: "orders:update",
 
+  PAYMENTS_READ: "payments:read",
+  PAYMENTS_REFUND: "payments:refund",
+
   INVENTORY_READ: "inventory:read",
   INVENTORY_UPDATE: "inventory:update",
   INVENTORY_ADJUST: "inventory:adjust",
@@ -35,6 +38,8 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionKey, string> = {
   [PERMISSIONS.PRODUCTS_DELETE]: "Delete products",
   [PERMISSIONS.ORDERS_READ]: "View orders",
   [PERMISSIONS.ORDERS_UPDATE]: "Update orders",
+  [PERMISSIONS.PAYMENTS_READ]: "View payments and refunds",
+  [PERMISSIONS.PAYMENTS_REFUND]: "Initiate payment refunds and reconciliation",
   [PERMISSIONS.INVENTORY_READ]: "View inventory",
   [PERMISSIONS.INVENTORY_UPDATE]: "Update inventory",
   [PERMISSIONS.INVENTORY_ADJUST]: "Adjust inventory",

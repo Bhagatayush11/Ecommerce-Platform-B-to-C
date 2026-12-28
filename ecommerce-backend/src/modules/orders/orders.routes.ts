@@ -22,6 +22,7 @@ import {
   createOrderSchema,
   listAdminOrdersSchema,
   listMyOrdersSchema,
+  orderHistoryQuerySchema,
   orderParamsSchema,
   updateOrderStatusSchema,
 } from "./orders.validation";
@@ -58,6 +59,12 @@ export function createOrdersRouter(prisma: PrismaClient) {
   router.post("/", validateBody(createOrderSchema), controller.createOrder);
   router.get("/", validateQuery(listMyOrdersSchema), controller.listMyOrders);
   router.get("/:orderId", validateOrderParams, controller.getMyOrderById);
+  router.get(
+    "/:orderId/history",
+    validateOrderParams,
+    validateQuery(orderHistoryQuerySchema),
+    controller.getMyOrderHistory,
+  );
   router.patch(
     "/:orderId/cancel",
     validateOrderParams,
@@ -91,6 +98,13 @@ export function createAdminOrdersRouter(prisma: PrismaClient) {
     authorize(PERMISSIONS.ORDERS_READ),
     validateOrderParams,
     controller.getAdminOrderById,
+  );
+  router.get(
+    "/:orderId/history",
+    authorize(PERMISSIONS.ORDERS_READ),
+    validateOrderParams,
+    validateQuery(orderHistoryQuerySchema),
+    controller.getAdminOrderHistory,
   );
   router.patch(
     "/:orderId/status",

@@ -12,6 +12,7 @@ import {
   createAdminOrdersRouter,
   createOrdersRouter,
 } from "../modules/orders/orders.routes";
+import { createPaymentsRouter } from "../modules/payments/payments.routes";
 
 export function createApiRouter(prisma: PrismaClient) {
   const router = Router();
@@ -25,6 +26,7 @@ export function createApiRouter(prisma: PrismaClient) {
   router.use("/cart", createCartRouter(prisma));
   router.use("/orders", createOrdersRouter(prisma));
   router.use("/admin/orders", createAdminOrdersRouter(prisma));
+  router.use("/payments", createPaymentsRouter(prisma));
   router.use("/admin", createAdminRouter(prisma));
 
   return router;

@@ -13,7 +13,17 @@ export function createApp(database: PrismaClient = prisma) {
 
   app.disable("x-powered-by");
   app.use(requestLogger);
-  app.use(express.json({ limit: "1mb" }));
+  app.use(
+    express.json({
+      limit: "1mb",
+      verify: (req, _res, buf) => {
+        // Preserve exact raw request bytes for webhook HMAC/signature verification.
+        if (buf && buf.length > 0) {
+          (req as express.Request).rawBody = Buffer.from(buf);
+        }
+      },
+    }),
+  );
 
   app.get("/", (_req, res) => {
     res.status(HTTP_STATUS.OK).send("Server running");

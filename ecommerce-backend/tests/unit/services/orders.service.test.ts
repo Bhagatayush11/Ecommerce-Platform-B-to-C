@@ -1,8 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { OrderStatus, PaymentStatus, Prisma } from "../../../generated/prisma";
 import {
+  OrderStatusActorType,
+  PaymentStatus,
+  Prisma,
+} from "../../../generated/prisma";
+import {
+  AUDIT_ACTIONS,
+  AUDIT_ENTITY_TYPES,
   CACHE_KEYS,
   ORDER_ERROR_MESSAGES,
+  ORDER_STATUS_ACTOR_TYPES,
+  ORDER_STATUS_CODES,
+  type OrderStatusCode,
 } from "../../../src/common/constants";
 import * as cache from "../../../src/common/utils/cache";
 import { CartService } from "../../../src/modules/cart/cart.service";
@@ -32,18 +41,21 @@ const addressFixture = {
   postalCode: "400001",
 };
 
-function makeOrderRecord(overrides: Partial<{
-  id: string;
-  userId: string;
-  status: OrderStatus;
-  paymentStatus: PaymentStatus;
-  inventoryReserved: boolean;
-}> = {}) {
+function makeOrderRecord(
+  overrides: Partial<{
+    id: string;
+    userId: string;
+    status: OrderStatusCode;
+    paymentStatus: PaymentStatus;
+    inventoryReserved: boolean;
+  }> = {},
+) {
   return {
     id: overrides.id ?? "ord-1",
     orderNumber: "ORD-20261221-ABCDEF",
     userId: overrides.userId ?? "user-1",
-    status: overrides.status ?? OrderStatus.PENDING,
+    idempotencyKey: null,
+    status: overrides.status ?? ORDER_STATUS_CODES.PENDING,
     paymentStatus: overrides.paymentStatus ?? PaymentStatus.PENDING,
     subtotal: new Prisma.Decimal("200.00"),
     discountAmount: new Prisma.Decimal("0.00"),
@@ -77,7 +89,8 @@ function makeOrderRecord(overrides: Partial<{
         id: "sh-1",
         orderId: overrides.id ?? "ord-1",
         previousStatus: null,
-        newStatus: OrderStatus.PENDING,
+        newStatus: ORDER_STATUS_CODES.PENDING,
+        actorType: OrderStatusActorType.CUSTOMER,
         changedBy: "user-1",
         reason: "Order created from cart",
         createdAt: now,
@@ -97,10 +110,14 @@ describe("OrderService", () => {
   let cartService: Record<string, ReturnType<typeof vi.fn>>;
   let inventoryService: Record<string, ReturnType<typeof vi.fn>>;
   let service: OrderService;
+  const mockTx = { __tx: true } as unknown as Prisma.TransactionClient;
 
   beforeEach(() => {
     vi.clearAllMocks();
     orderRepo = {
+      runInTransaction: vi.fn((fn: (tx: Prisma.TransactionClient) => unknown) =>
+        fn(mockTx),
+      ),
       findUserAddress: vi.fn(),
       findByIdempotencyKey: vi.fn(),
       createOrder: vi.fn(),
@@ -109,7 +126,19 @@ describe("OrderService", () => {
       findByIdForUser: vi.fn(),
       findManyForUser: vi.fn(),
       findManyAdmin: vi.fn(),
-      updateStatus: vi.fn(),
+      findStatusHistory: vi.fn(),
+      updateStatusConditional: vi.fn().mockResolvedValue(1),
+      createStatusHistory: vi.fn().mockResolvedValue({
+        id: "sh-2",
+        orderId: "ord-1",
+        previousStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.CONFIRMED,
+        actorType: OrderStatusActorType.ADMIN,
+        changedBy: "admin-1",
+        reason: "Verified",
+        createdAt: now,
+      }),
+      createAuditLog: vi.fn().mockResolvedValue({ id: "audit-1" }),
       updatePaymentStatus: vi.fn(),
     };
     cartService = {
@@ -193,16 +222,20 @@ describe("OrderService", () => {
     });
 
     expect(order.totalAmount).toBe("200.00");
-    expect(order.status).toBe(OrderStatus.PENDING);
+    expect(order.status).toBe(ORDER_STATUS_CODES.PENDING);
     expect(order.paymentStatus).toBe(PaymentStatus.PENDING);
-    expect(inventoryService.reserveStock).toHaveBeenCalledWith("prod-1", 2, "ord-1");
+    expect(inventoryService.reserveStock).toHaveBeenCalledWith(
+      "prod-1",
+      2,
+      "ord-1",
+    );
     expect(cartService.clearCart).toHaveBeenCalledWith("user-1");
     expect(cache.invalidateCacheKeys).toHaveBeenCalledWith(
       CACHE_KEYS.orders.detail("ord-1"),
     );
   });
 
-  it("compensates reserved stock, marks order FAILED, and keeps cart if reservation fails", async () => {
+  it("compensates reserved stock, marks order FAILED via changeStatus, and keeps cart if reservation fails", async () => {
     cartService.getCart.mockResolvedValue({
       id: "cart-1",
       items: [
@@ -246,8 +279,12 @@ describe("OrderService", () => {
     inventoryService.reserveStock
       .mockResolvedValueOnce({})
       .mockRejectedValueOnce(new Error("Insufficient stock"));
-    orderRepo.updateStatus.mockResolvedValue(
-      makeOrderRecord({ status: OrderStatus.FAILED, inventoryReserved: false }),
+    orderRepo.updateStatusConditional.mockResolvedValue(1);
+    orderRepo.findById.mockResolvedValue(
+      makeOrderRecord({
+        status: ORDER_STATUS_CODES.FAILED,
+        inventoryReserved: false,
+      }),
     );
 
     await expect(
@@ -260,38 +297,90 @@ describe("OrderService", () => {
       "ord-1",
     );
     expect(cartService.clearCart).not.toHaveBeenCalled();
-    expect(orderRepo.updateStatus).toHaveBeenCalledWith(
+    expect(orderRepo.updateStatusConditional).toHaveBeenCalledWith(
       expect.objectContaining({
-        newStatus: OrderStatus.FAILED,
+        orderId: "ord-1",
+        expectedStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.FAILED,
         inventoryReserved: false,
       }),
+      mockTx,
+    );
+    expect(orderRepo.createStatusHistory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorType: ORDER_STATUS_ACTOR_TYPES.SYSTEM,
+        newStatus: ORDER_STATUS_CODES.FAILED,
+      }),
+      mockTx,
     );
   });
 
   it("cancels eligible order and releases reserved inventory once", async () => {
     orderRepo.findByIdForUser.mockResolvedValue(
-      makeOrderRecord({ status: OrderStatus.PENDING, inventoryReserved: true }),
+      makeOrderRecord({
+        status: ORDER_STATUS_CODES.PENDING,
+        inventoryReserved: true,
+      }),
     );
-    orderRepo.updateStatus.mockResolvedValue(
-      makeOrderRecord({ status: OrderStatus.CANCELLED, inventoryReserved: false }),
+    orderRepo.updateStatusConditional.mockResolvedValue(1);
+    orderRepo.findById.mockResolvedValue(
+      makeOrderRecord({
+        status: ORDER_STATUS_CODES.CANCELLED,
+        inventoryReserved: false,
+      }),
     );
 
     const cancelled = await service.cancelMyOrder("user-1", "ord-1", {
       reason: "Changed mind",
     });
 
-    expect(cancelled.status).toBe(OrderStatus.CANCELLED);
+    expect(cancelled.status).toBe(ORDER_STATUS_CODES.CANCELLED);
     expect(inventoryService.releaseReservedStock).toHaveBeenCalledTimes(1);
     expect(inventoryService.releaseReservedStock).toHaveBeenCalledWith(
       "prod-1",
       2,
       "ord-1",
     );
+    expect(orderRepo.createStatusHistory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorType: ORDER_STATUS_ACTOR_TYPES.CUSTOMER,
+        changedBy: "user-1",
+      }),
+      mockTx,
+    );
+    expect(orderRepo.createAuditLog).not.toHaveBeenCalled();
+  });
+
+  it("does not release inventory when concurrent cancellation loses with 409 conflict", async () => {
+    orderRepo.findByIdForUser.mockResolvedValue(
+      makeOrderRecord({
+        status: ORDER_STATUS_CODES.PENDING,
+        inventoryReserved: true,
+      }),
+    );
+    orderRepo.updateStatusConditional.mockResolvedValue(0);
+    orderRepo.findById.mockResolvedValue(
+      makeOrderRecord({
+        status: ORDER_STATUS_CODES.CANCELLED,
+        inventoryReserved: false,
+      }),
+    );
+
+    await expect(
+      service.cancelMyOrder("user-1", "ord-1", { reason: "Race" }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: ORDER_ERROR_MESSAGES.STATUS_CONFLICT,
+    });
+
+    expect(inventoryService.releaseReservedStock).not.toHaveBeenCalled();
+    expect(orderRepo.createStatusHistory).not.toHaveBeenCalled();
+    expect(orderRepo.createAuditLog).not.toHaveBeenCalled();
   });
 
   it("rejects cancellation of DELIVERED or already CANCELLED orders", async () => {
     orderRepo.findByIdForUser.mockResolvedValueOnce(
-      makeOrderRecord({ status: OrderStatus.DELIVERED }),
+      makeOrderRecord({ status: ORDER_STATUS_CODES.DELIVERED }),
     );
     await expect(
       service.cancelMyOrder("user-1", "ord-1", {}),
@@ -301,7 +390,7 @@ describe("OrderService", () => {
     });
 
     orderRepo.findByIdForUser.mockResolvedValueOnce(
-      makeOrderRecord({ status: OrderStatus.CANCELLED }),
+      makeOrderRecord({ status: ORDER_STATUS_CODES.CANCELLED }),
     );
     await expect(
       service.cancelMyOrder("user-1", "ord-1", {}),
@@ -311,32 +400,290 @@ describe("OrderService", () => {
     });
   });
 
-  it("enforces valid status transitions on admin updates", async () => {
+  it("enforces valid status transitions and creates audit log on admin updates", async () => {
     orderRepo.findById.mockResolvedValueOnce(
-      makeOrderRecord({ status: OrderStatus.DELIVERED }),
+      makeOrderRecord({ status: ORDER_STATUS_CODES.DELIVERED }),
     );
     await expect(
       service.updateOrderStatus(
         "ord-1",
-        { status: OrderStatus.PROCESSING },
+        { status: ORDER_STATUS_CODES.PROCESSING },
         "admin-1",
       ),
     ).rejects.toMatchObject({
       statusCode: 400,
-      message: ORDER_ERROR_MESSAGES.INVALID_STATUS_TRANSITION,
+      message: ORDER_ERROR_MESSAGES.TERMINAL_STATUS,
     });
 
-    orderRepo.findById.mockResolvedValueOnce(
-      makeOrderRecord({ status: OrderStatus.PENDING }),
-    );
-    orderRepo.updateStatus.mockResolvedValueOnce(
-      makeOrderRecord({ status: OrderStatus.CONFIRMED }),
-    );
+    orderRepo.findById
+      .mockResolvedValueOnce(
+        makeOrderRecord({ status: ORDER_STATUS_CODES.PENDING }),
+      )
+      .mockResolvedValueOnce(
+        makeOrderRecord({ status: ORDER_STATUS_CODES.CONFIRMED }),
+      );
+    orderRepo.updateStatusConditional.mockResolvedValueOnce(1);
+
     const updated = await service.updateOrderStatus(
       "ord-1",
-      { status: OrderStatus.CONFIRMED },
+      { status: ORDER_STATUS_CODES.CONFIRMED, reason: "Verified" },
       "admin-1",
     );
-    expect(updated.status).toBe(OrderStatus.CONFIRMED);
+    expect(updated.status).toBe(ORDER_STATUS_CODES.CONFIRMED);
+    expect(orderRepo.createAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: AUDIT_ENTITY_TYPES.ORDER,
+        entityId: "ord-1",
+        action: AUDIT_ACTIONS.ORDER_STATUS_UPDATED,
+        actorId: "admin-1",
+      }),
+      mockTx,
+    );
+  });
+
+  it("rejects customer trying to perform non-cancellation status change", async () => {
+    await expect(
+      service.changeStatus({
+        orderId: "ord-1",
+        expectedStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.CONFIRMED,
+        actorType: ORDER_STATUS_ACTOR_TYPES.CUSTOMER,
+        actorId: "user-1",
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      message: ORDER_ERROR_MESSAGES.INVALID_STATUS_TRANSITION,
+    });
+    expect(orderRepo.updateStatusConditional).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid transition without touching DB", async () => {
+    await expect(
+      service.changeStatus({
+        orderId: "ord-1",
+        expectedStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.DELIVERED,
+        actorType: ORDER_STATUS_ACTOR_TYPES.SYSTEM,
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: ORDER_ERROR_MESSAGES.INVALID_STATUS_TRANSITION,
+    });
+    expect(orderRepo.updateStatusConditional).not.toHaveBeenCalled();
+  });
+
+  it("supports WEBHOOK actor type and reuses caller transaction without opening a nested one", async () => {
+    const outerTx = { __outerTx: true } as unknown as Prisma.TransactionClient;
+    orderRepo.updateStatusConditional.mockResolvedValue(1);
+    orderRepo.findById.mockResolvedValue(
+      makeOrderRecord({ status: ORDER_STATUS_CODES.CONFIRMED }),
+    );
+
+    const updated = await service.changeStatus(
+      {
+        orderId: "ord-1",
+        expectedStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.CONFIRMED,
+        actorType: ORDER_STATUS_ACTOR_TYPES.WEBHOOK,
+        actorId: null,
+        reason: "Payment captured webhook",
+      },
+      outerTx,
+    );
+
+    expect(updated.status).toBe(ORDER_STATUS_CODES.CONFIRMED);
+    expect(orderRepo.runInTransaction).not.toHaveBeenCalled();
+    expect(orderRepo.updateStatusConditional).toHaveBeenCalledWith(
+      expect.anything(),
+      outerTx,
+    );
+    expect(orderRepo.createStatusHistory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorType: ORDER_STATUS_ACTOR_TYPES.WEBHOOK,
+        changedBy: null,
+      }),
+      outerTx,
+    );
+    expect(cache.invalidateCacheKeys).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when order is missing during conditional update", async () => {
+    orderRepo.updateStatusConditional.mockResolvedValue(0);
+    orderRepo.findById.mockResolvedValue(null);
+
+    await expect(
+      service.changeStatus({
+        orderId: "missing-ord",
+        expectedStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.CONFIRMED,
+        actorType: ORDER_STATUS_ACTOR_TYPES.SYSTEM,
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      message: ORDER_ERROR_MESSAGES.NOT_FOUND,
+    });
+    expect(orderRepo.createStatusHistory).not.toHaveBeenCalled();
+    expect(orderRepo.createAuditLog).not.toHaveBeenCalled();
+  });
+
+  it("allows exactly one of two simultaneous transitions from same expected status", async () => {
+    let currentStatus: OrderStatusCode = ORDER_STATUS_CODES.PENDING;
+    orderRepo.updateStatusConditional.mockImplementation(
+      async ({
+        expectedStatus,
+        newStatus,
+      }: {
+        expectedStatus: OrderStatusCode;
+        newStatus: OrderStatusCode;
+      }) => {
+        if (currentStatus !== expectedStatus) return 0;
+        currentStatus = newStatus;
+        return 1;
+      },
+    );
+    orderRepo.findById.mockImplementation(async () =>
+      makeOrderRecord({ status: currentStatus }),
+    );
+
+    const results = await Promise.allSettled([
+      service.changeStatus({
+        orderId: "ord-1",
+        expectedStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.CONFIRMED,
+        actorType: ORDER_STATUS_ACTOR_TYPES.ADMIN,
+        actorId: "admin-1",
+      }),
+      service.changeStatus({
+        orderId: "ord-1",
+        expectedStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.CANCELLED,
+        actorType: ORDER_STATUS_ACTOR_TYPES.ADMIN,
+        actorId: "admin-2",
+      }),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
+      statusCode: 409,
+      message: ORDER_ERROR_MESSAGES.STATUS_CONFLICT,
+    });
+    expect(orderRepo.createStatusHistory).toHaveBeenCalledTimes(1);
+    expect(orderRepo.createAuditLog).toHaveBeenCalledTimes(1);
+  });
+
+  it("propagates history insert failure so the transaction rolls back", async () => {
+    orderRepo.updateStatusConditional.mockResolvedValue(1);
+    orderRepo.createStatusHistory.mockRejectedValue(
+      new Error("History DB write failed"),
+    );
+
+    await expect(
+      service.changeStatus({
+        orderId: "ord-1",
+        expectedStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.CONFIRMED,
+        actorType: ORDER_STATUS_ACTOR_TYPES.ADMIN,
+        actorId: "admin-1",
+      }),
+    ).rejects.toThrow("History DB write failed");
+
+    expect(orderRepo.runInTransaction).toHaveBeenCalledTimes(1);
+    expect(orderRepo.createAuditLog).not.toHaveBeenCalled();
+    expect(cache.invalidateCacheKeys).not.toHaveBeenCalled();
+  });
+
+  it("propagates audit insert failure so the transaction rolls back", async () => {
+    orderRepo.updateStatusConditional.mockResolvedValue(1);
+    orderRepo.createAuditLog.mockRejectedValue(
+      new Error("Audit DB write failed"),
+    );
+
+    await expect(
+      service.changeStatus({
+        orderId: "ord-1",
+        expectedStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.CONFIRMED,
+        actorType: ORDER_STATUS_ACTOR_TYPES.ADMIN,
+        actorId: "admin-1",
+      }),
+    ).rejects.toThrow("Audit DB write failed");
+
+    expect(orderRepo.runInTransaction).toHaveBeenCalledTimes(1);
+    expect(cache.invalidateCacheKeys).not.toHaveBeenCalled();
+  });
+
+  it("returns paginated order history for owner and rejects non-owner", async () => {
+    orderRepo.findByIdForUser.mockResolvedValueOnce(makeOrderRecord());
+    orderRepo.findStatusHistory.mockResolvedValueOnce({
+      data: [
+        {
+          id: "sh-1",
+          orderId: "ord-1",
+          previousStatus: null,
+          newStatus: ORDER_STATUS_CODES.PENDING,
+          actorType: OrderStatusActorType.CUSTOMER,
+          changedBy: "user-1",
+          reason: "Order created from cart",
+          createdAt: now,
+        },
+      ],
+      total: 1,
+    });
+
+    const history = await service.getMyOrderHistory("user-1", "ord-1", {
+      page: 1,
+      limit: 20,
+      sortOrder: "asc",
+    });
+    expect(history.data).toHaveLength(1);
+    expect(history.data[0]).toMatchObject({
+      orderId: "ord-1",
+      previousStatus: null,
+      newStatus: ORDER_STATUS_CODES.PENDING,
+      actorType: ORDER_STATUS_ACTOR_TYPES.CUSTOMER,
+      actorId: "user-1",
+    });
+
+    orderRepo.findByIdForUser.mockResolvedValueOnce(null);
+    await expect(
+      service.getMyOrderHistory("other-user", "ord-1", {
+        page: 1,
+        limit: 20,
+        sortOrder: "asc",
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      message: ORDER_ERROR_MESSAGES.NOT_FOUND,
+    });
+  });
+
+  it("allows admin to retrieve order history for any customer", async () => {
+    orderRepo.findById.mockResolvedValueOnce(makeOrderRecord());
+    orderRepo.findStatusHistory.mockResolvedValueOnce({
+      data: [
+        {
+          id: "sh-1",
+          orderId: "ord-1",
+          previousStatus: null,
+          newStatus: ORDER_STATUS_CODES.PENDING,
+          actorType: OrderStatusActorType.CUSTOMER,
+          changedBy: "user-1",
+          reason: "Order created from cart",
+          createdAt: now,
+        },
+      ],
+      total: 1,
+    });
+
+    const history = await service.getAdminOrderHistory(
+      "ord-1",
+      { page: 1, limit: 20, sortOrder: "asc" },
+      "admin-1",
+    );
+    expect(history.data).toHaveLength(1);
+    expect(history.pagination.total).toBe(1);
   });
 });

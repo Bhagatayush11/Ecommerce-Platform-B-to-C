@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { OrderStatus, PaymentStatus } from "../../../generated/prisma";
+import { PaymentStatus } from "../../../generated/prisma";
+import { ORDER_STATUS_CODES } from "../../../src/common/constants";
 import {
   cancelOrderSchema,
   createOrderSchema,
   listAdminOrdersSchema,
   listMyOrdersSchema,
+  orderHistoryQuerySchema,
   orderParamsSchema,
   updateOrderStatusSchema,
 } from "../../../src/modules/orders/orders.validation";
@@ -43,7 +45,7 @@ describe("Orders validation schemas", () => {
       listMyOrdersSchema.safeParse({
         page: "1",
         limit: "10",
-        status: OrderStatus.PENDING,
+        status: ORDER_STATUS_CODES.PENDING,
         paymentStatus: PaymentStatus.PENDING,
       }).success,
     ).toBe(true);
@@ -56,14 +58,20 @@ describe("Orders validation schemas", () => {
     ).toBe(false);
   });
 
-  it("validates cancelOrderSchema and updateOrderStatusSchema", () => {
+  it("validates cancelOrderSchema, updateOrderStatusSchema, and orderHistoryQuerySchema", () => {
     expect(cancelOrderSchema.safeParse({}).success).toBe(true);
     expect(cancelOrderSchema.safeParse({ reason: "Changed mind" }).success).toBe(true);
     expect(
-      updateOrderStatusSchema.safeParse({ status: OrderStatus.CONFIRMED }).success,
+      updateOrderStatusSchema.safeParse({ status: ORDER_STATUS_CODES.CONFIRMED }).success,
     ).toBe(true);
     expect(
       updateOrderStatusSchema.safeParse({ status: "UNKNOWN_STATUS" }).success,
+    ).toBe(false);
+    expect(
+      orderHistoryQuerySchema.safeParse({ page: "1", limit: "20", sortOrder: "desc" }).success,
+    ).toBe(true);
+    expect(
+      orderHistoryQuerySchema.safeParse({ sortOrder: "invalid" }).success,
     ).toBe(false);
   });
 });

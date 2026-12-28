@@ -5,6 +5,7 @@ export const CACHE_TTL = {
   INVENTORY: 120,
   CART: 120,
   ORDERS: 60,
+  PAYMENTS: 60,
 } as const;
 
 export const CACHE_KEYS = {
@@ -45,5 +46,11 @@ export const CACHE_KEYS = {
     detail: (orderId: string) => `orders:detail:${orderId}`,
     adminList: (queryHash = "default") => `orders:admin:list:${queryHash}`,
     adminListPattern: "orders:admin:list:*",
+  },
+  payments: {
+    detail: (paymentId: string) => `payments:detail:${paymentId}`,
+    orderList: (orderId: string) => `payments:order:${orderId}`,
+    adminList: (queryHash = "default") => `payments:admin:list:${queryHash}`,
+    adminListPattern: "payments:admin:list:*",
   },
 } as const;

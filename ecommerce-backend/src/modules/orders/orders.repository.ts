@@ -1,21 +1,33 @@
 import {
-  OrderStatus,
+  OrderStatusActorType,
   PaymentStatus,
   Prisma,
   PrismaClient,
 } from "../../../generated/prisma";
-import { APP_CONSTANTS } from "../../common/constants";
+import {
+  APP_CONSTANTS,
+  ORDER_STATUS_CODES,
+  type AuditAction,
+  type AuditEntityType,
+  type OrderStatusActorTypeValue,
+  type OrderStatusCode,
+} from "../../common/constants";
 import type { OrderAddressSnapshotDTO } from "./orders.dto";
 import {
   orderDetailSelect,
   OrderDetailRecord,
+  orderStatusHistorySelect,
+  OrderStatusHistoryRecord,
   orderSummarySelect,
   OrderSummaryRecord,
 } from "./orders.select";
 import type {
   ListAdminOrdersInput,
   ListMyOrdersInput,
+  OrderHistoryQueryInput,
 } from "./orders.validation";
+
+export type OrderDbClient = PrismaClient | Prisma.TransactionClient;
 
 export interface CreateOrderData {
   orderNumber: string;
@@ -40,8 +52,41 @@ export interface CreateOrderData {
   }>;
 }
 
+export interface CreateAuditLogData {
+  entityType: AuditEntityType;
+  entityId: string;
+  action: AuditAction;
+  actorId: string | null;
+  oldValue: Prisma.InputJsonValue | null;
+  newValue: Prisma.InputJsonValue | null;
+}
+
+export interface ConditionalStatusUpdateParams {
+  orderId: string;
+  expectedStatus: OrderStatusCode;
+  newStatus: OrderStatusCode;
+  cancelledAt?: Date;
+  cancellationReason?: string;
+  inventoryReserved?: boolean;
+}
+
+export interface CreateOrderStatusHistoryData {
+  orderId: string;
+  previousStatus: OrderStatusCode | null;
+  newStatus: OrderStatusCode;
+  actorType: OrderStatusActorTypeValue;
+  changedBy: string | null;
+  reason?: string;
+}
+
 export class OrderRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  runInTransaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction((tx) => operation(tx));
+  }
 
   findUserAddress(
     addressId: string,
@@ -79,13 +124,16 @@ export class OrderRepository {
     });
   }
 
-  createOrder(data: CreateOrderData): Promise<OrderDetailRecord> {
-    return this.prisma.order.create({
+  createOrder(
+    data: CreateOrderData,
+    client: OrderDbClient = this.prisma,
+  ): Promise<OrderDetailRecord> {
+    return client.order.create({
       data: {
         orderNumber: data.orderNumber,
         userId: data.userId,
         idempotencyKey: data.idempotencyKey ?? null,
-        status: OrderStatus.PENDING,
+        status: ORDER_STATUS_CODES.PENDING,
         paymentStatus: PaymentStatus.PENDING,
         subtotal: new Prisma.Decimal(data.subtotal),
         discountAmount: new Prisma.Decimal(data.discountAmount),
@@ -113,7 +161,8 @@ export class OrderRepository {
         statusHistory: {
           create: {
             previousStatus: null,
-            newStatus: OrderStatus.PENDING,
+            newStatus: ORDER_STATUS_CODES.PENDING,
+            actorType: OrderStatusActorType.CUSTOMER,
             changedBy: data.userId,
             reason: "Order created from cart",
           },
@@ -123,16 +172,22 @@ export class OrderRepository {
     });
   }
 
-  markInventoryReserved(orderId: string): Promise<OrderDetailRecord> {
-    return this.prisma.order.update({
+  markInventoryReserved(
+    orderId: string,
+    client: OrderDbClient = this.prisma,
+  ): Promise<OrderDetailRecord> {
+    return client.order.update({
       where: { id: orderId },
       data: { inventoryReserved: true },
       select: orderDetailSelect,
     });
   }
 
-  findById(orderId: string): Promise<OrderDetailRecord | null> {
-    return this.prisma.order.findUnique({
+  findById(
+    orderId: string,
+    client: OrderDbClient = this.prisma,
+  ): Promise<OrderDetailRecord | null> {
+    return client.order.findUnique({
       where: { id: orderId },
       select: orderDetailSelect,
     });
@@ -141,8 +196,9 @@ export class OrderRepository {
   findByIdForUser(
     orderId: string,
     userId: string,
+    client: OrderDbClient = this.prisma,
   ): Promise<OrderDetailRecord | null> {
-    return this.prisma.order.findFirst({
+    return client.order.findFirst({
       where: { id: orderId, userId },
       select: orderDetailSelect,
     });
@@ -215,59 +271,102 @@ export class OrderRepository {
     return { data, total };
   }
 
-  async updateStatus(params: {
-    orderId: string;
-    previousStatus: OrderStatus;
-    newStatus: OrderStatus;
-    changedBy: string | null;
-    reason?: string;
-    cancelledAt?: Date;
-    cancellationReason?: string;
-    inventoryReserved?: boolean;
-  }): Promise<OrderDetailRecord> {
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.order.update({
-        where: { id: params.orderId },
-        data: {
-          status: params.newStatus,
-          ...(params.cancelledAt !== undefined
-            ? { cancelledAt: params.cancelledAt }
-            : {}),
-          ...(params.cancellationReason !== undefined
-            ? { cancellationReason: params.cancellationReason }
-            : {}),
-          ...(params.inventoryReserved !== undefined
-            ? { inventoryReserved: params.inventoryReserved }
-            : {}),
-        },
-        select: orderDetailSelect,
-      });
+  async findStatusHistory(
+    orderId: string,
+    filters: OrderHistoryQueryInput,
+  ): Promise<{ data: OrderStatusHistoryRecord[]; total: number }> {
+    const page = filters.page ?? APP_CONSTANTS.ORDER_DEFAULT_PAGE;
+    const limit = filters.limit ?? APP_CONSTANTS.ORDER_DEFAULT_LIMIT;
+    const where: Prisma.OrderStatusHistoryWhereInput = { orderId };
 
-      await tx.orderStatusHistory.create({
-        data: {
-          orderId: params.orderId,
-          previousStatus: params.previousStatus,
-          newStatus: params.newStatus,
-          changedBy: params.changedBy,
-          reason: params.reason ?? null,
-        },
-      });
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.orderStatusHistory.findMany({
+        where,
+        orderBy: [{ createdAt: filters.sortOrder ?? "asc" }, { id: "asc" }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: orderStatusHistorySelect,
+      }),
+      this.prisma.orderStatusHistory.count({ where }),
+    ]);
 
-      const refreshed = await tx.order.findUnique({
-        where: { id: updated.id },
-        select: orderDetailSelect,
-      });
-      return refreshed ?? updated;
+    return { data, total };
+  }
+
+  async updateStatusConditional(
+    params: ConditionalStatusUpdateParams,
+    client: OrderDbClient = this.prisma,
+  ): Promise<number> {
+    const result = await client.order.updateMany({
+      where: {
+        id: params.orderId,
+        status: params.expectedStatus,
+      },
+      data: {
+        status: params.newStatus,
+        ...(params.cancelledAt !== undefined
+          ? { cancelledAt: params.cancelledAt }
+          : {}),
+        ...(params.cancellationReason !== undefined
+          ? { cancellationReason: params.cancellationReason }
+          : {}),
+        ...(params.inventoryReserved !== undefined
+          ? { inventoryReserved: params.inventoryReserved }
+          : {}),
+      },
+    });
+    return result.count;
+  }
+
+  createStatusHistory(
+    data: CreateOrderStatusHistoryData,
+    client: OrderDbClient = this.prisma,
+  ): Promise<OrderStatusHistoryRecord> {
+    return client.orderStatusHistory.create({
+      data: {
+        orderId: data.orderId,
+        previousStatus: data.previousStatus,
+        newStatus: data.newStatus,
+        actorType: data.actorType,
+        changedBy: data.changedBy,
+        reason: data.reason ?? null,
+      },
+      select: orderStatusHistorySelect,
+    });
+  }
+
+  // Append-only audit log: intentionally exposes create only (no update/delete).
+  createAuditLog(
+    data: CreateAuditLogData,
+    client: OrderDbClient = this.prisma,
+  ) {
+    return client.auditLog.create({
+      data: {
+        entityType: data.entityType,
+        entityId: data.entityId,
+        action: data.action,
+        actorId: data.actorId,
+        oldValue:
+          data.oldValue === null ? Prisma.JsonNull : data.oldValue,
+        newValue:
+          data.newValue === null ? Prisma.JsonNull : data.newValue,
+      },
+      select: { id: true },
     });
   }
 
   updatePaymentStatus(
     orderId: string,
     paymentStatus: PaymentStatus,
+    paidAt?: Date,
+    client: OrderDbClient = this.prisma,
   ): Promise<OrderDetailRecord> {
-    return this.prisma.order.update({
+    return client.order.update({
       where: { id: orderId },
-      data: { paymentStatus },
+      data: {
+        paymentStatus,
+        ...(paidAt !== undefined ? { paidAt } : {}),
+      },
       select: orderDetailSelect,
     });
   }

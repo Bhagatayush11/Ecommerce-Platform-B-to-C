@@ -102,6 +102,9 @@ export const ORDER_ERROR_MESSAGES = {
   PRODUCT_UNAVAILABLE: "One or more items in your cart are unavailable.",
   INSUFFICIENT_STOCK: "One or more items in your cart have insufficient stock.",
   INVALID_STATUS_TRANSITION: "The requested order status transition is not allowed.",
+  STATUS_CONFLICT:
+    "Order status has changed concurrently. Please refresh and try again.",
+  TERMINAL_STATUS: "Order is already in a final status and cannot be changed.",
   INVALID_DATE_RANGE: "The start date must be on or before the end date.",
   PAYMENT_REQUIRED: "Payment is required before this order can be confirmed.",
 } as const;
@@ -111,6 +114,28 @@ export const PAYMENT_ERROR_MESSAGES = {
   INVALID_SIGNATURE: "The payment verification could not be completed.",
   NOT_FOUND: "Payment record not found.",
   REFUND_FAILED: "The refund could not be processed. Please try again later.",
+  PROVIDER_NOT_SUPPORTED: "The selected payment provider is not supported.",
+  PROVIDER_NOT_CONFIGURED:
+    "The selected payment provider is currently unavailable.",
+  UNSUPPORTED_CURRENCY:
+    "The selected payment provider does not support this currency.",
+  INVALID_AMOUNT: "The payment amount is invalid.",
+  AMOUNT_MISMATCH: "The verified payment amount does not match the order.",
+  CURRENCY_MISMATCH: "The verified payment currency does not match the order.",
+  PROVIDER_REFERENCE_MISMATCH:
+    "The verified payment reference does not match the payment record.",
+  ORDER_NOT_ELIGIBLE: "This order is not eligible for payment.",
+  ORDER_ALREADY_PAID: "This order has already been paid.",
+  INVALID_STATUS_TRANSITION:
+    "The requested payment status transition is not allowed.",
+  STATUS_CONFLICT:
+    "Payment status changed concurrently. Please refresh and try again.",
+  NOT_REFUNDABLE: "Only captured payments can be refunded.",
+  REFUND_EXCEEDS_CAPTURED:
+    "The requested refund amount exceeds the remaining refundable amount.",
+  INVALID_WEBHOOK_PAYLOAD: "The webhook payload is invalid.",
+  MISSING_WEBHOOK_SIGNATURE: "Webhook signature header is missing.",
+  MISSING_RAW_BODY: "Raw request body is required for webhook verification.",
 } as const;
 
 export const COUPON_ERROR_MESSAGES = {

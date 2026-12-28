@@ -1,12 +1,25 @@
 import { randomBytes } from "node:crypto";
-import { OrderStatus, PaymentStatus } from "../../../generated/prisma";
+import { PaymentStatus, Prisma } from "../../../generated/prisma";
 import {
   APP_CONSTANTS,
+  AUDIT_ACTIONS,
+  AUDIT_ENTITY_TYPES,
   CACHE_KEYS,
   CACHE_TTL,
   ORDER_ERROR_MESSAGES,
+  ORDER_STATUS_ACTOR_TYPES,
+  ORDER_STATUS_CODES,
+  TERMINAL_ORDER_STATUSES,
+  type AuditAction,
+  type OrderStatusActorTypeValue,
+  type OrderStatusCode,
 } from "../../common/constants";
-import { badRequest, notFoundError } from "../../common/errors/http-errors";
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  notFoundError,
+} from "../../common/errors/http-errors";
 import {
   getCacheJson,
   invalidateCacheKeys,
@@ -26,8 +39,10 @@ import {
   canTransitionOrderStatus,
   OrderDetailDTO,
   OrderListDTO,
+  OrderStatusHistoryListDTO,
   toAdminOrderDetailDTO,
   toOrderDetailDTO,
+  toOrderStatusHistoryDTO,
   toOrderSummaryDTO,
 } from "./orders.dto";
 import { OrderRepository } from "./orders.repository";
@@ -37,6 +52,7 @@ import type {
   CreateOrderInput,
   ListAdminOrdersInput,
   ListMyOrdersInput,
+  OrderHistoryQueryInput,
   UpdateOrderStatusInput,
 } from "./orders.validation";
 
@@ -50,12 +66,216 @@ function generateOrderNumber(): string {
   return `ORD-${datePart}-${suffix}`;
 }
 
+export interface ChangeOrderStatusParams {
+  orderId: string;
+  expectedStatus: OrderStatusCode;
+  newStatus: OrderStatusCode;
+  actorType: OrderStatusActorTypeValue;
+  actorId?: string | null;
+  reason?: string;
+  cancelledAt?: Date;
+  cancellationReason?: string;
+  inventoryReserved?: boolean;
+  auditAction?: AuditAction;
+  auditOldValue?: Prisma.InputJsonValue | null;
+  auditNewValue?: Prisma.InputJsonValue | null;
+}
+
 export class OrderService {
   constructor(
     private readonly orderRepository: OrderRepository,
     private readonly cartService: CartService,
     private readonly inventoryService: InventoryService,
   ) {}
+
+  /**
+   * Centralized, concurrency-safe order status transition method.
+   * All status changes across Orders, Payments (WEBHOOK/SYSTEM), Shipping (SYSTEM),
+   * and Admin must go through this function.
+   */
+  async changeStatus(
+    params: ChangeOrderStatusParams,
+    tx?: Prisma.TransactionClient,
+  ): Promise<OrderDetailRecord> {
+    const {
+      orderId,
+      expectedStatus,
+      newStatus,
+      actorType,
+      actorId = null,
+      reason,
+      cancelledAt,
+      cancellationReason,
+      inventoryReserved,
+    } = params;
+
+    if (actorType === ORDER_STATUS_ACTOR_TYPES.CUSTOMER) {
+      if (newStatus !== ORDER_STATUS_CODES.CANCELLED) {
+        logger.warn(
+          {
+            event: "orders.status.transition_rejected",
+            orderId,
+            previousStatus: expectedStatus,
+            newStatus,
+            actorType,
+            actorId,
+            rejectionReason: "customer_not_allowed",
+          },
+          "Order status transition rejected",
+        );
+        throw forbidden(ORDER_ERROR_MESSAGES.INVALID_STATUS_TRANSITION);
+      }
+    }
+
+    if (TERMINAL_ORDER_STATUSES.includes(expectedStatus)) {
+      logger.warn(
+        {
+          event: "orders.status.transition_rejected",
+          orderId,
+          previousStatus: expectedStatus,
+          newStatus,
+          actorType,
+          actorId,
+          rejectionReason: "terminal_status",
+        },
+        "Order status transition rejected from terminal status",
+      );
+      throw badRequest(ORDER_ERROR_MESSAGES.TERMINAL_STATUS);
+    }
+
+    if (!canTransitionOrderStatus(expectedStatus, newStatus)) {
+      logger.warn(
+        {
+          event: "orders.status.transition_rejected",
+          orderId,
+          previousStatus: expectedStatus,
+          newStatus,
+          actorType,
+          actorId,
+          rejectionReason: "invalid_transition",
+        },
+        "Order status transition rejected",
+      );
+      throw badRequest(ORDER_ERROR_MESSAGES.INVALID_STATUS_TRANSITION);
+    }
+
+    const execute = async (
+      client: Prisma.TransactionClient,
+    ): Promise<OrderDetailRecord> => {
+      const updatedCount = await this.orderRepository.updateStatusConditional(
+        {
+          orderId,
+          expectedStatus,
+          newStatus,
+          cancelledAt,
+          cancellationReason,
+          inventoryReserved,
+        },
+        client,
+      );
+
+      if (updatedCount === 0) {
+        const existing = await this.orderRepository.findById(orderId, client);
+        if (!existing) {
+          throw notFoundError(ORDER_ERROR_MESSAGES.NOT_FOUND);
+        }
+
+        logger.warn(
+          {
+            event: "orders.status.conflict",
+            orderId,
+            expectedStatus,
+            actualStatus: existing.status,
+            newStatus,
+            actorType,
+            actorId,
+          },
+          "Concurrent order status update conflict",
+        );
+        throw conflict(ORDER_ERROR_MESSAGES.STATUS_CONFLICT);
+      }
+
+      await this.orderRepository.createStatusHistory(
+        {
+          orderId,
+          previousStatus: expectedStatus,
+          newStatus,
+          actorType,
+          changedBy: actorId,
+          reason: reason ?? `Status changed to ${newStatus}`,
+        },
+        client,
+      );
+
+      const shouldAudit =
+        actorType === ORDER_STATUS_ACTOR_TYPES.ADMIN ||
+        params.auditAction !== undefined;
+      if (shouldAudit) {
+        const action =
+          params.auditAction ??
+          (newStatus === ORDER_STATUS_CODES.CANCELLED
+            ? AUDIT_ACTIONS.ORDER_CANCELLED
+            : AUDIT_ACTIONS.ORDER_STATUS_UPDATED);
+
+        const oldValue: Prisma.InputJsonValue =
+          params.auditOldValue ?? {
+            status: expectedStatus,
+          };
+        const newValue: Prisma.InputJsonValue =
+          params.auditNewValue ?? {
+            status: newStatus,
+            ...(reason ? { reason } : {}),
+            actorType,
+          };
+
+        await this.orderRepository.createAuditLog(
+          {
+            entityType: AUDIT_ENTITY_TYPES.ORDER,
+            entityId: orderId,
+            action,
+            actorId,
+            oldValue,
+            newValue,
+          },
+          client,
+        );
+      }
+
+      const refreshed = await this.orderRepository.findById(orderId, client);
+      if (!refreshed) {
+        throw notFoundError(ORDER_ERROR_MESSAGES.NOT_FOUND);
+      }
+      return refreshed;
+    };
+
+    const updated = tx
+      ? await execute(tx)
+      : await this.orderRepository.runInTransaction(execute);
+
+    if (!tx) {
+      await this.invalidateOrderCaches(updated.userId, updated.id);
+    }
+
+    logger.info(
+      {
+        event:
+          actorType === ORDER_STATUS_ACTOR_TYPES.WEBHOOK
+            ? "orders.status.webhook_updated"
+            : actorType === ORDER_STATUS_ACTOR_TYPES.ADMIN
+              ? "admin.order.action"
+              : "orders.status.changed",
+        orderId: updated.id,
+        orderNumber: updated.orderNumber,
+        previousStatus: expectedStatus,
+        newStatus: updated.status,
+        actorType,
+        actorId,
+      },
+      "Order status changed",
+    );
+
+    return updated;
+  }
 
   async createOrderFromCart(
     userId: string,
@@ -209,15 +429,15 @@ export class OrderService {
         }
       }
 
-      await this.orderRepository.updateStatus({
+      await this.changeStatus({
         orderId: order.id,
-        previousStatus: OrderStatus.PENDING,
-        newStatus: OrderStatus.FAILED,
-        changedBy: null,
+        expectedStatus: ORDER_STATUS_CODES.PENDING,
+        newStatus: ORDER_STATUS_CODES.FAILED,
+        actorType: ORDER_STATUS_ACTOR_TYPES.SYSTEM,
+        actorId: null,
         reason: "Checkout failed due to inventory reservation failure",
         inventoryReserved: false,
       });
-      await this.invalidateOrderCaches(userId, order.id);
 
       throw error;
     }
@@ -284,6 +504,45 @@ export class OrderService {
     return toOrderDetailDTO(order);
   }
 
+  async getMyOrderHistory(
+    userId: string,
+    orderId: string,
+    filters: OrderHistoryQueryInput,
+  ): Promise<OrderStatusHistoryListDTO> {
+    const order = await this.orderRepository.findByIdForUser(orderId, userId);
+    if (!order) {
+      throw notFoundError(ORDER_ERROR_MESSAGES.NOT_FOUND);
+    }
+
+    const page = filters.page ?? APP_CONSTANTS.ORDER_DEFAULT_PAGE;
+    const limit = filters.limit ?? APP_CONSTANTS.ORDER_DEFAULT_LIMIT;
+    const result = await this.orderRepository.findStatusHistory(
+      orderId,
+      filters,
+    );
+
+    logger.info(
+      {
+        event: "orders.history.retrieved",
+        orderId,
+        actorType: ORDER_STATUS_ACTOR_TYPES.CUSTOMER,
+        actorId: userId,
+        count: result.data.length,
+      },
+      "Order status history retrieved",
+    );
+
+    return {
+      data: result.data.map(toOrderStatusHistoryDTO),
+      pagination: {
+        page,
+        limit,
+        total: result.total,
+        totalPages: Math.ceil(result.total / limit),
+      },
+    };
+  }
+
   async cancelMyOrder(
     userId: string,
     orderId: string,
@@ -301,6 +560,7 @@ export class OrderService {
 
     const updated = await this.performCancellation(
       order,
+      ORDER_STATUS_ACTOR_TYPES.CUSTOMER,
       userId,
       input.reason ?? "Cancelled by customer",
     );
@@ -339,6 +599,45 @@ export class OrderService {
     return toAdminOrderDetailDTO(order);
   }
 
+  async getAdminOrderHistory(
+    orderId: string,
+    filters: OrderHistoryQueryInput,
+    adminId: string,
+  ): Promise<OrderStatusHistoryListDTO> {
+    const order = await this.orderRepository.findById(orderId);
+    if (!order) {
+      throw notFoundError(ORDER_ERROR_MESSAGES.NOT_FOUND);
+    }
+
+    const page = filters.page ?? APP_CONSTANTS.ORDER_DEFAULT_PAGE;
+    const limit = filters.limit ?? APP_CONSTANTS.ORDER_DEFAULT_LIMIT;
+    const result = await this.orderRepository.findStatusHistory(
+      orderId,
+      filters,
+    );
+
+    logger.info(
+      {
+        event: "orders.history.retrieved",
+        orderId,
+        actorType: ORDER_STATUS_ACTOR_TYPES.ADMIN,
+        actorId: adminId,
+        count: result.data.length,
+      },
+      "Order status history retrieved by admin",
+    );
+
+    return {
+      data: result.data.map(toOrderStatusHistoryDTO),
+      pagination: {
+        page,
+        limit,
+        total: result.total,
+        totalPages: Math.ceil(result.total / limit),
+      },
+    };
+  }
+
   async updateOrderStatus(
     orderId: string,
     input: UpdateOrderStatusInput,
@@ -349,40 +648,25 @@ export class OrderService {
       throw notFoundError(ORDER_ERROR_MESSAGES.NOT_FOUND);
     }
 
-    if (input.status === OrderStatus.CANCELLED) {
+    if (input.status === ORDER_STATUS_CODES.CANCELLED) {
       const cancelled = await this.performCancellation(
         order,
+        ORDER_STATUS_ACTOR_TYPES.ADMIN,
         adminId,
         input.reason ?? "Cancelled by admin",
       );
       return toAdminOrderDetailDTO(cancelled);
     }
 
-    if (!canTransitionOrderStatus(order.status, input.status)) {
-      throw badRequest(ORDER_ERROR_MESSAGES.INVALID_STATUS_TRANSITION);
-    }
-
-    const updated = await this.orderRepository.updateStatus({
+    const updated = await this.changeStatus({
       orderId: order.id,
-      previousStatus: order.status,
+      expectedStatus: order.status as OrderStatusCode,
       newStatus: input.status,
-      changedBy: adminId,
+      actorType: ORDER_STATUS_ACTOR_TYPES.ADMIN,
+      actorId: adminId,
       reason: input.reason ?? `Status changed to ${input.status}`,
+      auditAction: AUDIT_ACTIONS.ORDER_STATUS_UPDATED,
     });
-
-    await this.invalidateOrderCaches(order.userId, order.id);
-
-    logger.info(
-      {
-        event: "orders.status.updated",
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        adminId,
-        previousStatus: order.status,
-        status: updated.status,
-      },
-      "Order status updated",
-    );
 
     return toAdminOrderDetailDTO(updated);
   }
@@ -399,18 +683,20 @@ export class OrderService {
 
     const updated = await this.performCancellation(
       order,
+      ORDER_STATUS_ACTOR_TYPES.ADMIN,
       adminId,
       input.reason ?? "Cancelled by admin",
     );
     return toAdminOrderDetailDTO(updated);
   }
 
-  // Internal hook for future Payments module
+  // Internal hook for Payments module
   async syncPaymentStatus(
     orderId: string,
     paymentStatus: PaymentStatus,
+    options: { paidAt?: Date; tx?: Prisma.TransactionClient } = {},
   ): Promise<OrderDetailDTO> {
-    const order = await this.orderRepository.findById(orderId);
+    const order = await this.orderRepository.findById(orderId, options.tx);
     if (!order) {
       throw notFoundError(ORDER_ERROR_MESSAGES.NOT_FOUND);
     }
@@ -418,8 +704,12 @@ export class OrderService {
     const updated = await this.orderRepository.updatePaymentStatus(
       orderId,
       paymentStatus,
+      options.paidAt,
+      options.tx,
     );
-    await this.invalidateOrderCaches(order.userId, order.id);
+    if (!options.tx) {
+      await this.invalidateOrderCaches(order.userId, order.id);
+    }
 
     logger.info(
       {
@@ -445,15 +735,34 @@ export class OrderService {
 
   private async performCancellation(
     order: OrderDetailRecord,
-    changedBy: string,
+    actorType: OrderStatusActorTypeValue,
+    actorId: string,
     reason: string,
   ): Promise<OrderDetailRecord> {
-    if (order.status === OrderStatus.CANCELLED) {
+    const currentStatus = order.status as OrderStatusCode;
+    if (currentStatus === ORDER_STATUS_CODES.CANCELLED) {
       throw badRequest(ORDER_ERROR_MESSAGES.ALREADY_CANCELLED);
     }
-    if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
+    if (!CANCELLABLE_ORDER_STATUSES.includes(currentStatus)) {
       throw badRequest(ORDER_ERROR_MESSAGES.CANNOT_BE_CANCELLED);
     }
+
+    // Perform the conditional status transition BEFORE releasing inventory so that
+    // a losing concurrent cancellation request cannot double-release reserved stock.
+    const updated = await this.changeStatus({
+      orderId: order.id,
+      expectedStatus: currentStatus,
+      newStatus: ORDER_STATUS_CODES.CANCELLED,
+      actorType,
+      actorId,
+      reason,
+      cancelledAt: new Date(),
+      cancellationReason: reason,
+      inventoryReserved: false,
+      ...(actorType === ORDER_STATUS_ACTOR_TYPES.ADMIN
+        ? { auditAction: AUDIT_ACTIONS.ORDER_CANCELLED }
+        : {}),
+    });
 
     if (order.inventoryReserved) {
       for (const item of order.items) {
@@ -465,26 +774,14 @@ export class OrderService {
       }
     }
 
-    const updated = await this.orderRepository.updateStatus({
-      orderId: order.id,
-      previousStatus: order.status,
-      newStatus: OrderStatus.CANCELLED,
-      changedBy,
-      reason,
-      cancelledAt: new Date(),
-      cancellationReason: reason,
-      inventoryReserved: false,
-    });
-
-    await this.invalidateOrderCaches(order.userId, order.id);
-
     logger.info(
       {
         event: "orders.cancelled",
         orderId: order.id,
         orderNumber: order.orderNumber,
         userId: order.userId,
-        changedBy,
+        actorType,
+        actorId,
         releasedInventory: order.inventoryReserved,
       },
       "Order cancelled successfully",

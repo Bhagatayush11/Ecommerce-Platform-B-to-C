@@ -1,10 +1,16 @@
 import { z } from "zod";
-import { OrderStatus, PaymentStatus } from "../../../generated/prisma";
+import { PaymentStatus } from "../../../generated/prisma";
 import {
   APP_CONSTANTS,
   ORDER_ERROR_MESSAGES,
+  ORDER_STATUS_VALUES,
   VALIDATION_LIMITS,
+  type OrderStatusCode,
 } from "../../common/constants";
+
+const orderStatusSchema = z.enum(
+  ORDER_STATUS_VALUES as unknown as [OrderStatusCode, ...OrderStatusCode[]],
+);
 
 const dateQuerySchema = z
   .string()
@@ -64,7 +70,7 @@ export const createOrderSchema = z
 export const listMyOrdersSchema = z
   .object({
     ...paginationFields,
-    status: z.nativeEnum(OrderStatus).optional(),
+    status: orderStatusSchema.optional(),
     paymentStatus: z.nativeEnum(PaymentStatus).optional(),
     sortOrder: z.enum(["asc", "desc"]).default("desc"),
   })
@@ -79,7 +85,7 @@ export const listAdminOrdersSchema = z
       .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
       .max(100)
       .optional(),
-    status: z.nativeEnum(OrderStatus).optional(),
+    status: orderStatusSchema.optional(),
     paymentStatus: z.nativeEnum(PaymentStatus).optional(),
     startDate: dateQuerySchema.optional(),
     endDate: dateQuerySchema.optional(),
@@ -109,7 +115,7 @@ export const cancelOrderSchema = z
 
 export const updateOrderStatusSchema = z
   .object({
-    status: z.nativeEnum(OrderStatus),
+    status: orderStatusSchema,
     reason: z
       .string()
       .trim()
@@ -119,9 +125,17 @@ export const updateOrderStatusSchema = z
   })
   .strict();
 
+export const orderHistoryQuerySchema = z
+  .object({
+    ...paginationFields,
+    sortOrder: z.enum(["asc", "desc"]).default("asc"),
+  })
+  .strict();
+
 export type OrderParams = z.infer<typeof orderParamsSchema>;
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type ListMyOrdersInput = z.infer<typeof listMyOrdersSchema>;
 export type ListAdminOrdersInput = z.infer<typeof listAdminOrdersSchema>;
 export type CancelOrderInput = z.infer<typeof cancelOrderSchema>;
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+export type OrderHistoryQueryInput = z.infer<typeof orderHistoryQuerySchema>;

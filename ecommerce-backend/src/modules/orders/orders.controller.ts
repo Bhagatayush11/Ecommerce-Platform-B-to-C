@@ -11,6 +11,7 @@ import type {
   CreateOrderInput,
   ListAdminOrdersInput,
   ListMyOrdersInput,
+  OrderHistoryQueryInput,
   OrderParams,
   UpdateOrderStatusInput,
 } from "./orders.validation";
@@ -65,6 +66,24 @@ export class OrderController {
     }
   };
 
+  getMyOrderHistory = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const { orderId } = req.params as unknown as OrderParams;
+      const result = await this.orderService.getMyOrderHistory(
+        this.getUserId(req),
+        orderId,
+        req.query as unknown as OrderHistoryQueryInput,
+      );
+      res.status(HTTP_STATUS.OK).json(result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
   cancelMyOrder = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { orderId } = req.params as unknown as OrderParams;
@@ -102,6 +121,24 @@ export class OrderController {
       const { orderId } = req.params as unknown as OrderParams;
       const order = await this.orderService.getAdminOrderById(orderId);
       res.status(HTTP_STATUS.OK).json(order);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getAdminOrderHistory = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const { orderId } = req.params as unknown as OrderParams;
+      const result = await this.orderService.getAdminOrderHistory(
+        orderId,
+        req.query as unknown as OrderHistoryQueryInput,
+        this.getUserId(req),
+      );
+      res.status(HTTP_STATUS.OK).json(result);
     } catch (error) {
       next(error);
     }

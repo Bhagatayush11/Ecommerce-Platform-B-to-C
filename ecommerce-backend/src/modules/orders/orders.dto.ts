@@ -1,38 +1,17 @@
-import { OrderStatus, PaymentStatus } from "../../../generated/prisma";
+import { PaymentStatus } from "../../../generated/prisma";
+import {
+  CANCELLABLE_ORDER_STATUSES,
+  ORDER_STATUS_TRANSITIONS,
+  type OrderStatusActorTypeValue,
+  type OrderStatusCode,
+} from "../../common/constants";
 import type {
   OrderDetailRecord,
+  OrderStatusHistoryRecord,
   OrderSummaryRecord,
 } from "./orders.select";
 
-export const ORDER_STATUS_TRANSITIONS: Readonly<
-  Record<OrderStatus, readonly OrderStatus[]>
-> = {
-  [OrderStatus.PENDING]: [
-    OrderStatus.CONFIRMED,
-    OrderStatus.CANCELLED,
-    OrderStatus.FAILED,
-  ],
-  [OrderStatus.CONFIRMED]: [
-    OrderStatus.PROCESSING,
-    OrderStatus.CANCELLED,
-    OrderStatus.FAILED,
-  ],
-  [OrderStatus.PROCESSING]: [
-    OrderStatus.SHIPPED,
-    OrderStatus.CANCELLED,
-  ],
-  [OrderStatus.SHIPPED]: [OrderStatus.OUT_FOR_DELIVERY],
-  [OrderStatus.OUT_FOR_DELIVERY]: [OrderStatus.DELIVERED],
-  [OrderStatus.DELIVERED]: [],
-  [OrderStatus.CANCELLED]: [],
-  [OrderStatus.FAILED]: [],
-};
-
-export const CANCELLABLE_ORDER_STATUSES: readonly OrderStatus[] = [
-  OrderStatus.PENDING,
-  OrderStatus.CONFIRMED,
-  OrderStatus.PROCESSING,
-];
+export { CANCELLABLE_ORDER_STATUSES, ORDER_STATUS_TRANSITIONS };
 
 export interface OrderAddressSnapshotDTO {
   type: string;
@@ -60,8 +39,11 @@ export interface OrderItemDTO {
 
 export interface OrderStatusHistoryDTO {
   id: string;
-  previousStatus: OrderStatus | null;
-  newStatus: OrderStatus;
+  orderId: string;
+  previousStatus: OrderStatusCode | null;
+  newStatus: OrderStatusCode;
+  actorType: OrderStatusActorTypeValue;
+  actorId: string | null;
   changedBy: string | null;
   reason: string | null;
   createdAt: Date;
@@ -70,7 +52,7 @@ export interface OrderStatusHistoryDTO {
 export interface OrderSummaryDTO {
   id: string;
   orderNumber: string;
-  status: OrderStatus;
+  status: OrderStatusCode;
   paymentStatus: PaymentStatus;
   subtotal: string;
   discountAmount: string;
@@ -112,18 +94,39 @@ export interface OrderListDTO {
   pagination: OrderPaginationDTO;
 }
 
+export interface OrderStatusHistoryListDTO {
+  data: OrderStatusHistoryDTO[];
+  pagination: OrderPaginationDTO;
+}
+
 export function canTransitionOrderStatus(
-  from: OrderStatus,
-  to: OrderStatus,
+  from: OrderStatusCode,
+  to: OrderStatusCode,
 ): boolean {
   return ORDER_STATUS_TRANSITIONS[from].includes(to);
+}
+
+export function toOrderStatusHistoryDTO(
+  entry: OrderStatusHistoryRecord,
+): OrderStatusHistoryDTO {
+  return {
+    id: entry.id,
+    orderId: entry.orderId,
+    previousStatus: entry.previousStatus as OrderStatusCode | null,
+    newStatus: entry.newStatus as OrderStatusCode,
+    actorType: entry.actorType as OrderStatusActorTypeValue,
+    actorId: entry.changedBy,
+    changedBy: entry.changedBy,
+    reason: entry.reason,
+    createdAt: entry.createdAt,
+  };
 }
 
 export function toOrderSummaryDTO(record: OrderSummaryRecord): OrderSummaryDTO {
   return {
     id: record.id,
     orderNumber: record.orderNumber,
-    status: record.status,
+    status: record.status as OrderStatusCode,
     paymentStatus: record.paymentStatus,
     subtotal: record.subtotal.toFixed(2),
     discountAmount: record.discountAmount.toFixed(2),
@@ -156,14 +159,7 @@ export function toOrderDetailDTO(record: OrderDetailRecord): OrderDetailDTO {
         ? null
         : (record.billingAddress as unknown as OrderAddressSnapshotDTO),
     notes: record.notes,
-    statusHistory: record.statusHistory.map((entry) => ({
-      id: entry.id,
-      previousStatus: entry.previousStatus,
-      newStatus: entry.newStatus,
-      changedBy: entry.changedBy,
-      reason: entry.reason,
-      createdAt: entry.createdAt,
-    })),
+    statusHistory: record.statusHistory.map(toOrderStatusHistoryDTO),
   };
 }
 

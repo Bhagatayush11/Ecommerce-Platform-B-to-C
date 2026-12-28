@@ -1,10 +1,15 @@
 import { Express } from "express";
 import { OpenAPIV3 } from "openapi-types";
 import swaggerUi from "swagger-ui-express";
-import { AddressType, InventoryTransactionType, OrderStatus, PaymentStatus, UserStatus } from "../../generated/prisma";
+import { AddressType, InventoryTransactionType, OrderStatusActorType, PaymentStatus, UserStatus } from "../../generated/prisma";
 import {
   APP_CONSTANTS,
   HTTP_STATUS,
+  ORDER_STATUS_VALUES,
+  PAYMENT_ATTEMPT_STATUSES,
+  PAYMENT_CONSTANTS,
+  PAYMENT_PROVIDER_VALUES,
+  REFUND_STATUSES,
   ROLES,
   VALIDATION_LIMITS,
 } from "../common/constants";
@@ -1238,6 +1243,29 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
       },
     },
+    "/orders/{orderId}/history": {
+      get: {
+        tags: ["Orders"],
+        operationId: "getMyOrderHistory",
+        summary: "Get my order status history",
+        description: "Customer-only (`USER` role). Returns paginated status history only if the order belongs to the authenticated user.",
+        security: bearerSecurity,
+        parameters: [
+          { $ref: "#/components/parameters/OrderId" },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: APP_CONSTANTS.ORDER_DEFAULT_PAGE } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: APP_CONSTANTS.ORDER_MAX_LIMIT, default: APP_CONSTANTS.ORDER_DEFAULT_LIMIT } },
+          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"], default: "asc" } },
+        ],
+        responses: {
+          "200": { description: "Paginated order status history.", content: { "application/json": { schema: ref("OrderStatusHistoryList") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
     "/orders/{orderId}/cancel": {
       patch: {
         tags: ["Orders"],
@@ -1253,6 +1281,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
           "401": responseRef("Unauthorized"),
           "403": responseRef("Forbidden"),
           "404": responseRef("NotFound"),
+          "409": responseRef("Conflict"),
           "500": responseRef("InternalServerError"),
         },
       },
@@ -1301,6 +1330,29 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
       },
     },
+    "/admin/orders/{orderId}/history": {
+      get: {
+        tags: ["Orders"],
+        operationId: "getAdminOrderHistory",
+        summary: "Get order status history (ADMIN)",
+        description: "ADMIN-only. Requires `orders:read` permission. Returns paginated status history for any order.",
+        security: bearerSecurity,
+        parameters: [
+          { $ref: "#/components/parameters/OrderId" },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: APP_CONSTANTS.ORDER_DEFAULT_PAGE } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: APP_CONSTANTS.ORDER_MAX_LIMIT, default: APP_CONSTANTS.ORDER_DEFAULT_LIMIT } },
+          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"], default: "asc" } },
+        ],
+        responses: {
+          "200": { description: "Paginated order status history.", content: { "application/json": { schema: ref("OrderStatusHistoryList") } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
     "/admin/orders/{orderId}/status": {
       patch: {
         tags: ["Orders"],
@@ -1316,6 +1368,7 @@ export const swaggerDocument: OpenAPIV3.Document = {
           "401": responseRef("Unauthorized"),
           "403": responseRef("Forbidden"),
           "404": responseRef("NotFound"),
+          "409": responseRef("Conflict"),
           "500": responseRef("InternalServerError"),
         },
       },
@@ -1335,7 +1388,198 @@ export const swaggerDocument: OpenAPIV3.Document = {
           "401": responseRef("Unauthorized"),
           "403": responseRef("Forbidden"),
           "404": responseRef("NotFound"),
+          "409": responseRef("Conflict"),
           "500": responseRef("InternalServerError"),
+        },
+      },
+    },
+    "/payments": {
+      post: {
+        tags: ["Payments"],
+        operationId: "createPayment",
+        summary: "Initiate payment for an order",
+        description: "Customer-only (`USER` role). Calculates payable amount from the database order record and creates a checkout session with the selected provider (`RAZORPAY`, `STRIPE`, or `PAYPAL`).",
+        security: bearerSecurity,
+        requestBody: { required: true, content: { "application/json": { schema: ref("CreatePaymentRequest") } } },
+        responses: {
+          "201": { description: "Payment initiated.", content: { "application/json": { schema: { type: "object", properties: { message: { type: "string" }, data: ref("PaymentCheckoutResponse") } } } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "409": responseRef("Conflict"),
+          "503": { description: "Selected payment provider is not configured." },
+        },
+      },
+    },
+    "/payments/order/{orderId}": {
+      get: {
+        tags: ["Payments"],
+        operationId: "listMyOrderPayments",
+        summary: "List payment attempts for my order",
+        description: "Customer-only (`USER` role). Returns all payment attempts belonging to the authenticated user's order.",
+        security: bearerSecurity,
+        parameters: [{ $ref: "#/components/parameters/OrderId" }],
+        responses: {
+          "200": { description: "Order payment attempts.", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: ref("PaymentSummary") } } } } } },
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+        },
+      },
+    },
+    "/payments/{paymentId}": {
+      get: {
+        tags: ["Payments"],
+        operationId: "getMyPaymentById",
+        summary: "Get my payment details",
+        description: "Customer-only (`USER` role). Returns full payment attempt details including transactions, refunds, and status history.",
+        security: bearerSecurity,
+        parameters: [{ $ref: "#/components/parameters/PaymentId" }],
+        responses: {
+          "200": { description: "Payment details.", content: { "application/json": { schema: ref("PaymentDetail") } } },
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+        },
+      },
+    },
+    "/payments/{paymentId}/verify": {
+      post: {
+        tags: ["Payments"],
+        operationId: "verifyPayment",
+        summary: "Verify checkout payment",
+        description: "Customer-only (`USER` role). Verifies provider signature/status, validates exact amount and currency against DB, updates payment & order status atomically.",
+        security: bearerSecurity,
+        parameters: [{ $ref: "#/components/parameters/PaymentId" }],
+        requestBody: { required: true, content: { "application/json": { schema: ref("VerifyPaymentRequest") } } },
+        responses: {
+          "200": { description: "Payment verified.", content: { "application/json": { schema: { type: "object", properties: { message: { type: "string" }, data: ref("PaymentDetail") } } } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+          "409": responseRef("Conflict"),
+        },
+      },
+    },
+    "/payments/admin": {
+      get: {
+        tags: ["Payments"],
+        operationId: "listAdminPayments",
+        summary: "List all payments (ADMIN)",
+        description: "ADMIN-only. Requires `payments:read` permission.",
+        security: bearerSecurity,
+        parameters: [
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: PAYMENT_CONSTANTS.DEFAULT_PAGE } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: PAYMENT_CONSTANTS.MAX_LIMIT, default: PAYMENT_CONSTANTS.DEFAULT_LIMIT } },
+          { name: "provider", in: "query", schema: ref("PaymentProvider") },
+          { name: "status", in: "query", schema: ref("PaymentAttemptStatus") },
+          { name: "orderId", in: "query", schema: { type: "string" } },
+          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"], default: "desc" } },
+        ],
+        responses: {
+          "200": { description: "Paginated payments list.", content: { "application/json": { schema: ref("PaymentList") } } },
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+        },
+      },
+    },
+    "/payments/admin/reconcile": {
+      post: {
+        tags: ["Payments"],
+        operationId: "reconcilePayments",
+        summary: "Reconcile stale payments and refunds (ADMIN)",
+        description: "ADMIN-only. Requires `payments:refund` permission. Idempotently checks stale pending payments and pending refunds with provider APIs.",
+        security: bearerSecurity,
+        responses: {
+          "200": { description: "Reconciliation completed." },
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+        },
+      },
+    },
+    "/payments/admin/{paymentId}": {
+      get: {
+        tags: ["Payments"],
+        operationId: "getAdminPaymentById",
+        summary: "Get payment details (ADMIN)",
+        description: "ADMIN-only. Requires `payments:read` permission.",
+        security: bearerSecurity,
+        parameters: [{ $ref: "#/components/parameters/PaymentId" }],
+        responses: {
+          "200": { description: "Payment details.", content: { "application/json": { schema: ref("PaymentDetail") } } },
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+        },
+      },
+    },
+    "/payments/admin/{paymentId}/refunds": {
+      post: {
+        tags: ["Payments"],
+        operationId: "initiateRefund",
+        summary: "Initiate full or partial refund (ADMIN)",
+        description: "ADMIN-only. Requires `payments:refund` permission. Locks payment row to prevent concurrent over-refunds and logs action in `payment_audit_logs`.",
+        security: bearerSecurity,
+        parameters: [{ $ref: "#/components/parameters/PaymentId" }],
+        requestBody: { required: true, content: { "application/json": { schema: ref("InitiateRefundRequest") } } },
+        responses: {
+          "201": { description: "Refund initiated.", content: { "application/json": { schema: { type: "object", properties: { message: { type: "string" }, data: ref("Refund") } } } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+        },
+      },
+      get: {
+        tags: ["Payments"],
+        operationId: "listRefundsForPayment",
+        summary: "List refunds for a payment (ADMIN)",
+        description: "ADMIN-only. Requires `payments:read` permission.",
+        security: bearerSecurity,
+        parameters: [{ $ref: "#/components/parameters/PaymentId" }],
+        responses: {
+          "200": { description: "Refunds list.", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: ref("Refund") } } } } } },
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "404": responseRef("NotFound"),
+        },
+      },
+    },
+    "/payments/webhooks/razorpay": {
+      post: {
+        tags: ["Payments"],
+        operationId: "razorpayWebhook",
+        summary: "Razorpay webhook receiver",
+        description: "Public endpoint verified using `x-razorpay-signature` HMAC-SHA256 over the raw request body. Deduplicated by `(provider, eventId)`.",
+        responses: {
+          "200": { description: "Webhook acknowledged." },
+          "400": responseRef("BadRequest"),
+        },
+      },
+    },
+    "/payments/webhooks/stripe": {
+      post: {
+        tags: ["Payments"],
+        operationId: "stripeWebhook",
+        summary: "Stripe webhook receiver",
+        description: "Public endpoint verified using `stripe-signature` via official Stripe SDK over the raw request body. Deduplicated by `(provider, eventId)`.",
+        responses: {
+          "200": { description: "Webhook acknowledged." },
+          "400": responseRef("BadRequest"),
+        },
+      },
+    },
+    "/payments/webhooks/paypal": {
+      post: {
+        tags: ["Payments"],
+        operationId: "paypalWebhook",
+        summary: "PayPal webhook receiver",
+        description: "Public endpoint verified via PayPal `/v1/notifications/verify-webhook-signature`. Deduplicated by `(provider, eventId)`.",
+        responses: {
+          "200": { description: "Webhook acknowledged." },
+          "400": responseRef("BadRequest"),
         },
       },
     },
@@ -1351,6 +1595,17 @@ export const swaggerDocument: OpenAPIV3.Document = {
     },
     parameters: {
       AddressId: addressIdParameter,
+      PaymentId: {
+        name: "paymentId",
+        in: "path",
+        required: true,
+        description: "Internal payment attempt ID.",
+        schema: {
+          type: "string",
+          minLength: 1,
+          maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH,
+        },
+      },
       InventoryProductId: {
         name: "productId",
         in: "path",
@@ -2444,7 +2699,11 @@ export const swaggerDocument: OpenAPIV3.Document = {
       },
       OrderStatus: {
         type: "string",
-        enum: Object.values(OrderStatus),
+        enum: [...ORDER_STATUS_VALUES],
+      },
+      OrderStatusActorType: {
+        type: "string",
+        enum: Object.values(OrderStatusActorType),
       },
       PaymentStatus: {
         type: "string",
@@ -2467,11 +2726,29 @@ export const swaggerDocument: OpenAPIV3.Document = {
         type: "object",
         properties: {
           id: { type: "string" },
+          orderId: { type: "string" },
           previousStatus: { type: "string", nullable: true },
           newStatus: ref("OrderStatus"),
+          actorType: ref("OrderStatusActorType"),
+          actorId: { type: "string", nullable: true },
           changedBy: { type: "string", nullable: true },
           reason: { type: "string", nullable: true },
           createdAt: { type: "string", format: "date-time" },
+        },
+      },
+      OrderStatusHistoryList: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: ref("OrderStatusHistoryEntry") },
+          pagination: {
+            type: "object",
+            properties: {
+              page: { type: "integer" },
+              limit: { type: "integer" },
+              total: { type: "integer" },
+              totalPages: { type: "integer" },
+            },
+          },
         },
       },
       OrderSummary: {
@@ -2566,6 +2843,118 @@ export const swaggerDocument: OpenAPIV3.Document = {
         properties: {
           status: ref("OrderStatus"),
           reason: { type: "string", minLength: 1, maxLength: APP_CONSTANTS.ORDER_CANCELLATION_REASON_MAX_LENGTH },
+        },
+      },
+      PaymentProvider: {
+        type: "string",
+        enum: [...PAYMENT_PROVIDER_VALUES],
+      },
+      PaymentAttemptStatus: {
+        type: "string",
+        enum: Object.values(PAYMENT_ATTEMPT_STATUSES),
+      },
+      RefundStatus: {
+        type: "string",
+        enum: Object.values(REFUND_STATUSES),
+      },
+      PaymentSummary: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          orderId: { type: "string" },
+          userId: { type: "string" },
+          provider: ref("PaymentProvider"),
+          providerOrderId: { type: "string", nullable: true },
+          providerPaymentId: { type: "string", nullable: true },
+          providerSessionId: { type: "string", nullable: true },
+          amount: { type: "string" },
+          currency: { type: "string" },
+          status: ref("PaymentAttemptStatus"),
+          capturedAmount: { type: "string" },
+          refundedAmount: { type: "string" },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      PaymentDetail: {
+        allOf: [
+          ref("PaymentSummary"),
+          {
+            type: "object",
+            properties: {
+              transactions: { type: "array", items: { type: "object" } },
+              refunds: { type: "array", items: ref("Refund") },
+              statusHistory: { type: "array", items: { type: "object" } },
+            },
+          },
+        ],
+      },
+      PaymentCheckoutResponse: {
+        type: "object",
+        properties: {
+          payment: ref("PaymentSummary"),
+          checkout: { type: "object", additionalProperties: true },
+        },
+      },
+      PaymentList: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: ref("PaymentSummary") },
+          pagination: {
+            type: "object",
+            properties: {
+              page: { type: "integer" },
+              limit: { type: "integer" },
+              total: { type: "integer" },
+              totalPages: { type: "integer" },
+            },
+          },
+        },
+      },
+      Refund: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          paymentId: { type: "string" },
+          orderId: { type: "string" },
+          provider: ref("PaymentProvider"),
+          providerRefundId: { type: "string", nullable: true },
+          amount: { type: "string" },
+          currency: { type: "string" },
+          status: ref("RefundStatus"),
+          reason: { type: "string", nullable: true },
+          idempotencyKey: { type: "string" },
+          createdAt: { type: "string", format: "date-time" },
+        },
+      },
+      CreatePaymentRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["orderId", "provider"],
+        properties: {
+          orderId: { type: "string", maxLength: VALIDATION_LIMITS.ID_MAX_LENGTH },
+          provider: ref("PaymentProvider"),
+          idempotencyKey: { type: "string", maxLength: PAYMENT_CONSTANTS.IDEMPOTENCY_KEY_MAX_LENGTH },
+        },
+      },
+      VerifyPaymentRequest: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          providerOrderId: { type: "string" },
+          providerPaymentId: { type: "string" },
+          providerSessionId: { type: "string" },
+          signature: { type: "string" },
+        },
+      },
+      InitiateRefundRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["idempotencyKey"],
+        properties: {
+          amount: { type: "string", example: "100.00" },
+          reason: { type: "string", maxLength: PAYMENT_CONSTANTS.REASON_MAX_LENGTH },
+          idempotencyKey: { type: "string", maxLength: PAYMENT_CONSTANTS.IDEMPOTENCY_KEY_MAX_LENGTH },
         },
       },
     },

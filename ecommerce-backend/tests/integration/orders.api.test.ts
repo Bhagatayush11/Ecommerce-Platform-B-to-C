@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { OrderStatus, Prisma } from "../../generated/prisma";
+import { Prisma } from "../../generated/prisma";
 import {
+  ORDER_STATUS_CODES,
+  ORDER_STATUS_DEFINITIONS,
   PERMISSIONS,
   PERMISSION_DESCRIPTIONS,
   ROLES,
@@ -129,6 +131,17 @@ describe("Orders API", () => {
       update: {},
       create: { name: ROLES.USER, description: "User API test role" },
     });
+    for (const status of ORDER_STATUS_DEFINITIONS) {
+      await prisma.orderStatusLookup.upsert({
+        where: { code: status.code },
+        update: { label: status.label, isTerminal: status.isTerminal },
+        create: {
+          code: status.code,
+          label: status.label,
+          isTerminal: status.isTerminal,
+        },
+      });
+    }
     const adminRole = await prisma.role.upsert({
       where: { name: ROLES.ADMIN },
       update: {},
@@ -219,7 +232,7 @@ describe("Orders API", () => {
       .send({ shippingAddressId: addressId, idempotencyKey: `idem-${randomUUID()}` });
     expect(created.status).toBe(201);
     expect(created.body.data.totalAmount).toBe("500.00");
-    expect(created.body.data.status).toBe(OrderStatus.PENDING);
+    expect(created.body.data.status).toBe(ORDER_STATUS_CODES.PENDING);
 
     const orderId = created.body.data.id as string;
 
@@ -236,19 +249,36 @@ describe("Orders API", () => {
     expect(invAfter?.availableStock).toBe(8);
     expect(invAfter?.reservedStock).toBe(2);
 
-    // Other customer cannot view order
+    // Other customer cannot view order or its history
     const otherView = await request(app)
       .get(`/api/orders/${orderId}`)
       .set("Authorization", `Bearer ${otherCustomer.token}`);
     expect(otherView.status).toBe(404);
+    const otherHistory = await request(app)
+      .get(`/api/orders/${orderId}/history`)
+      .set("Authorization", `Bearer ${otherCustomer.token}`);
+    expect(otherHistory.status).toBe(404);
 
     // Admin updates status to CONFIRMED
     const confirmed = await request(app)
       .patch(`/api/admin/orders/${orderId}/status`)
       .set("Authorization", `Bearer ${admin.token}`)
-      .send({ status: OrderStatus.CONFIRMED, reason: "Verified" });
+      .send({ status: ORDER_STATUS_CODES.CONFIRMED, reason: "Verified" });
     expect(confirmed.status).toBe(200);
-    expect(confirmed.body.data.status).toBe(OrderStatus.CONFIRMED);
+    expect(confirmed.body.data.status).toBe(ORDER_STATUS_CODES.CONFIRMED);
+
+    // Customer and Admin can view order status history
+    const myHistory = await request(app)
+      .get(`/api/orders/${orderId}/history`)
+      .set("Authorization", `Bearer ${customer.token}`);
+    expect(myHistory.status).toBe(200);
+    expect(myHistory.body.data.length).toBeGreaterThanOrEqual(2);
+
+    const adminHistory = await request(app)
+      .get(`/api/admin/orders/${orderId}/history`)
+      .set("Authorization", `Bearer ${admin.token}`);
+    expect(adminHistory.status).toBe(200);
+    expect(adminHistory.body.data.length).toBeGreaterThanOrEqual(2);
 
     // Customer cancels order -> inventory released
     const cancelled = await request(app)
@@ -256,7 +286,7 @@ describe("Orders API", () => {
       .set("Authorization", `Bearer ${customer.token}`)
       .send({ reason: "No longer needed" });
     expect(cancelled.status).toBe(200);
-    expect(cancelled.body.data.status).toBe(OrderStatus.CANCELLED);
+    expect(cancelled.body.data.status).toBe(ORDER_STATUS_CODES.CANCELLED);
 
     const invAfterCancel = await getTestPrisma().inventory.findUnique({
       where: { productId: product.id },
@@ -277,9 +307,11 @@ describe("Orders API", () => {
     expect(response.status).toBe(200);
     expect(response.body.paths).toHaveProperty("/orders");
     expect(response.body.paths).toHaveProperty("/orders/{orderId}");
+    expect(response.body.paths).toHaveProperty("/orders/{orderId}/history");
     expect(response.body.paths).toHaveProperty("/orders/{orderId}/cancel");
     expect(response.body.paths).toHaveProperty("/admin/orders");
     expect(response.body.paths).toHaveProperty("/admin/orders/{orderId}");
+    expect(response.body.paths).toHaveProperty("/admin/orders/{orderId}/history");
     expect(response.body.paths).toHaveProperty("/admin/orders/{orderId}/status");
     expect(response.body.paths).toHaveProperty("/admin/orders/{orderId}/cancel");
   });

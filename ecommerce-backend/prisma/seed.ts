@@ -1,5 +1,6 @@
 import { PrismaClient } from "../generated/prisma/client"; 
 import {
+  ORDER_STATUS_DEFINITIONS,
   PERMISSION_DESCRIPTIONS,
   PERMISSIONS,
   ROLES,
@@ -244,6 +245,22 @@ async function main() {
     }
   }
 
+  for (const status of ORDER_STATUS_DEFINITIONS) {
+    await prisma.orderStatusLookup.upsert({
+      where: { code: status.code },
+      update: {
+        label: status.label,
+        isTerminal: status.isTerminal,
+      },
+      create: {
+        code: status.code,
+        label: status.label,
+        isTerminal: status.isTerminal,
+      },
+    });
+  }
+
+  console.log("Order statuses seeded successfully.");
   console.log("Roles and permissions seeded successfully.");
   console.log(
     `Category hierarchy seeded: ${categoryHierarchy.length} parents, ${seededChildCount} children.`,

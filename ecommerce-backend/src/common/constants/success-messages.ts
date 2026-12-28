@@ -65,13 +65,16 @@ export const ORDER_SUCCESS_MESSAGES = {
   CREATED: "Order placed successfully.",
   LIST_RETRIEVED: "Orders retrieved successfully.",
   RETRIEVED: "Order retrieved successfully.",
+  HISTORY_RETRIEVED: "Order status history retrieved successfully.",
   STATUS_UPDATED: "Order status updated successfully.",
 } as const;
 
 export const PAYMENT_SUCCESS_MESSAGES = {
+  INITIATED: "Payment initiated successfully.",
   COMPLETED: "Payment completed successfully.",
   REFUND_ISSUED: "Refund processed successfully.",
   VERIFIED: "Payment verified successfully.",
+  RECONCILED: "Payment reconciliation completed.",
 } as const;
 
 export const COUPON_SUCCESS_MESSAGES = {
