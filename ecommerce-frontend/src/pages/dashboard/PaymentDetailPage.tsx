@@ -263,7 +263,15 @@ export function PaymentDetailPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <PaymentAttemptStatusBadge status={entry.newStatus} />
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                          {entry.actorType}
+                          {entry.actorLabel ??
+                            (entry.actorType === "CUSTOMER"
+                              ? "Customer"
+                              : entry.actorType === "ADMIN"
+                                ? "Admin"
+                                : entry.actorType === "WEBHOOK"
+                                  ? `${PAYMENT_PROVIDER_METADATA[payment.provider].label} Webhook`
+                                  : PAYMENT_PROVIDER_METADATA[payment.provider]
+                                      .label)}
                         </span>
                       </div>
                       {entry.reason && (

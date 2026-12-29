@@ -6,6 +6,7 @@ import {
   type PaymentProviderCode,
 } from "../../common/constants";
 import { badRequest } from "../../common/errors/http-errors";
+import { logger } from "../../config/logger";
 import { PaymentService } from "./payments.service";
 
 export class PaymentWebhookController {
@@ -15,6 +16,14 @@ export class PaymentWebhookController {
     return async (req: Request, res: Response, next: NextFunction) => {
       try {
         if (!req.rawBody || req.rawBody.length === 0) {
+          logger.warn(
+            {
+              event: "payments.webhook.missing_raw_body",
+              provider,
+              contentType: req.headers["content-type"] ?? null,
+            },
+            "Webhook rejected because raw request body is missing",
+          );
           throw badRequest(PAYMENT_ERROR_MESSAGES.MISSING_RAW_BODY);
         }
 
@@ -24,6 +33,14 @@ export class PaymentWebhookController {
         });
         res.status(HTTP_STATUS.OK).json(result);
       } catch (error) {
+        logger.warn(
+          {
+            event: "payments.webhook.rejected",
+            provider,
+            errorName: error instanceof Error ? error.name : "UnknownError",
+          },
+          "Webhook request rejected or failed processing",
+        );
         next(error);
       }
     };

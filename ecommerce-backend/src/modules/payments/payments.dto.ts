@@ -1,8 +1,9 @@
-import type {
-  PaymentActorTypeCode,
-  PaymentAttemptStatusCode,
-  PaymentProviderCode,
-  RefundStatusCode,
+import {
+  formatPaymentActorLabel,
+  type PaymentActorTypeCode,
+  type PaymentAttemptStatusCode,
+  type PaymentProviderCode,
+  type RefundStatusCode,
 } from "../../common/constants";
 import type {
   PaymentDetailRecord,
@@ -68,6 +69,8 @@ export interface PaymentStatusHistoryDTO {
   previousStatus: PaymentAttemptStatusCode | null;
   newStatus: PaymentAttemptStatusCode;
   actorType: PaymentActorTypeCode;
+  actorLabel: string;
+  provider: PaymentProviderCode;
   actorId: string | null;
   reason: string | null;
   createdAt: Date;
@@ -180,15 +183,21 @@ export function toPaymentDetailDTO(
       createdAt: tx.createdAt,
     })),
     refunds: record.refunds.map(toRefundDTO),
-    statusHistory: record.statusHistory.map((entry) => ({
-      id: entry.id,
-      paymentId: entry.paymentId,
-      previousStatus: entry.previousStatus as PaymentAttemptStatusCode | null,
-      newStatus: entry.newStatus as PaymentAttemptStatusCode,
-      actorType: entry.actorType as PaymentActorTypeCode,
-      actorId: entry.actorId,
-      reason: entry.reason,
-      createdAt: entry.createdAt,
-    })),
+    statusHistory: record.statusHistory.map((entry) => {
+      const actorType = entry.actorType as PaymentActorTypeCode;
+      const provider = record.provider as PaymentProviderCode;
+      return {
+        id: entry.id,
+        paymentId: entry.paymentId,
+        previousStatus: entry.previousStatus as PaymentAttemptStatusCode | null,
+        newStatus: entry.newStatus as PaymentAttemptStatusCode,
+        actorType,
+        actorLabel: formatPaymentActorLabel(actorType, provider),
+        provider,
+        actorId: entry.actorId,
+        reason: entry.reason,
+        createdAt: entry.createdAt,
+      };
+    }),
   };
 }

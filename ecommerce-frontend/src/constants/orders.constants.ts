@@ -59,6 +59,49 @@ export const ORDER_STATUS_LABELS: Readonly<Record<OrderStatus, string>> = {
   FAILED: "Failed",
 };
 
+export const ORDER_LIFECYCLE_STEPS: readonly OrderStatus[] = [
+  "PENDING",
+  "CONFIRMED",
+  "PROCESSING",
+  "SHIPPED",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+];
+
+export const ORDER_STATUS_DEFAULT_DESCRIPTIONS: Readonly<
+  Record<OrderStatus, string>
+> = {
+  PENDING: "Order placed and awaiting confirmation",
+  CONFIRMED: "Order confirmed and payment verified",
+  PROCESSING: "Order processing started",
+  SHIPPED: "Order handed over to shipping partner",
+  OUT_FOR_DELIVERY: "Out for delivery",
+  DELIVERED: "Order successfully delivered",
+  CANCELLED: "Order was cancelled",
+  FAILED: "Order could not be completed",
+};
+
+const TERSE_REASON_PATTERN = /^(?:done|ok|yes|ofd|d|p|c|s|n\/a|-+|\.+)$/i;
+
+/**
+ * Returns a clean customer-facing description for an order status event.
+ * Falls back to a centralized description when a reason is missing or overly
+ * terse/abbreviated (e.g. "Done", "OFD", "D").
+ */
+export function resolveOrderTimelineDescription(
+  status: OrderStatus,
+  rawReason?: string | null,
+): string {
+  const trimmed = rawReason?.trim() ?? "";
+  if (
+    trimmed.length >= 4 &&
+    !TERSE_REASON_PATTERN.test(trimmed)
+  ) {
+    return trimmed;
+  }
+  return ORDER_STATUS_DEFAULT_DESCRIPTIONS[status] ?? ORDER_STATUS_LABELS[status] ?? status;
+}
+
 export const PAYMENT_STATUS_LABELS: Readonly<Record<PaymentStatus, string>> = {
   PENDING: "Pending",
   PAID: "Paid",

@@ -16,6 +16,7 @@ export function createApp(database: PrismaClient = prisma) {
   app.use(
     express.json({
       limit: "1mb",
+      type: ["application/json", "application/*+json"],
       verify: (req, _res, buf) => {
         // Preserve exact raw request bytes for webhook HMAC/signature verification.
         if (buf && buf.length > 0) {

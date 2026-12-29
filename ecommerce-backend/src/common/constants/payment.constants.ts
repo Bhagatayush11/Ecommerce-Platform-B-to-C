@@ -13,6 +13,24 @@ export const PAYMENT_PROVIDER_VALUES: readonly PaymentProviderCode[] = [
   PAYMENT_PROVIDERS.PAYPAL,
 ];
 
+export const PAYMENT_PROVIDER_LABELS: Readonly<
+  Record<PaymentProviderCode, string>
+> = {
+  [PAYMENT_PROVIDERS.RAZORPAY]: "Razorpay",
+  [PAYMENT_PROVIDERS.STRIPE]: "Stripe",
+  [PAYMENT_PROVIDERS.PAYPAL]: "PayPal",
+};
+
+export const PAYMENT_TRANSACTION_STATUSES = {
+  SUCCESS: "SUCCESS",
+  PENDING: "PENDING",
+  FAILED: "FAILED",
+  CANCELLED: "CANCELLED",
+} as const;
+
+export type PaymentTransactionStatusCode =
+  (typeof PAYMENT_TRANSACTION_STATUSES)[keyof typeof PAYMENT_TRANSACTION_STATUSES];
+
 export const PAYMENT_ATTEMPT_STATUSES = {
   CREATED: "CREATED",
   PENDING: "PENDING",
@@ -81,6 +99,29 @@ export const PAYMENT_ACTOR_TYPES = {
 
 export type PaymentActorTypeCode =
   (typeof PAYMENT_ACTOR_TYPES)[keyof typeof PAYMENT_ACTOR_TYPES];
+
+/**
+ * Formats a user-facing actor label for payment status history.
+ * Never exposes internal "SYSTEM" to end users; maps provider-originated events
+ * to the readable provider name (e.g. "Razorpay", "Stripe", "PayPal").
+ */
+export function formatPaymentActorLabel(
+  actorType: PaymentActorTypeCode,
+  provider: PaymentProviderCode,
+): string {
+  const providerLabel = PAYMENT_PROVIDER_LABELS[provider] ?? provider;
+  switch (actorType) {
+    case PAYMENT_ACTOR_TYPES.CUSTOMER:
+      return "Customer";
+    case PAYMENT_ACTOR_TYPES.ADMIN:
+      return "Admin";
+    case PAYMENT_ACTOR_TYPES.WEBHOOK:
+      return `${providerLabel} Webhook`;
+    case PAYMENT_ACTOR_TYPES.SYSTEM:
+    default:
+      return providerLabel;
+  }
+}
 
 export const PAYMENT_AUDIT_ENTITY_TYPES = {
   PAYMENT: "PAYMENT",

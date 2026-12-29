@@ -1393,6 +1393,45 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
       },
     },
+    "/payments/providers": {
+      get: {
+        tags: ["Payments"],
+        operationId: "listAvailablePaymentProviders",
+        summary: "List available payment providers",
+        description:
+          "Returns configured payment providers, supported currencies, and non-secret public SDK metadata.",
+        responses: {
+          "200": {
+            description: "Available payment providers.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          code: { type: "string", enum: [...PAYMENT_PROVIDER_VALUES] },
+                          enabled: { type: "boolean" },
+                          supportedCurrencies: {
+                            type: "array",
+                            items: { type: "string" },
+                          },
+                          publicConfig: { type: "object" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
     "/payments": {
       post: {
         tags: ["Payments"],

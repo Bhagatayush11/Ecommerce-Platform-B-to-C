@@ -20,8 +20,10 @@ import {
   PAYMENT_CONSTANTS,
   PAYMENT_ERROR_MESSAGES,
   PAYMENT_PROVIDERS,
+  PAYMENT_PROVIDER_LABELS,
   PAYMENT_PROVIDER_VALUES,
   PAYMENT_STATUS_TRANSITIONS,
+  PAYMENT_TRANSACTION_STATUSES,
   PROVIDER_SUPPORTED_CURRENCIES,
   REFUND_STATUSES,
   type OrderStatusCode,
@@ -280,10 +282,11 @@ export class PaymentService {
                 session.providerOrderId ?? session.providerPaymentId,
               amount,
               currency,
-              status: session.status,
+              status: PAYMENT_TRANSACTION_STATUSES.SUCCESS,
             },
             tx,
           );
+          const providerLabel = PAYMENT_PROVIDER_LABELS[input.provider];
           return this.changePaymentStatus(
             {
               paymentId: payment.id,
@@ -291,7 +294,7 @@ export class PaymentService {
               newStatus: session.status,
               actorType: PaymentActorType.SYSTEM,
               actorId: null,
-              reason: `Payment session created via ${input.provider}`,
+              reason: `Payment session created via ${providerLabel}`,
             },
             tx,
           );
@@ -319,13 +322,14 @@ export class PaymentService {
     } catch (error) {
       await this.paymentRepository
         .runInTransaction(async (tx) => {
+          const providerLabel = PAYMENT_PROVIDER_LABELS[input.provider];
           await this.paymentRepository.createTransaction(
             {
               paymentId: payment.id,
               type: PaymentTransactionType.FAIL,
               amount,
               currency,
-              status: PAYMENT_ATTEMPT_STATUSES.FAILED,
+              status: PAYMENT_TRANSACTION_STATUSES.FAILED,
               failureReason:
                 error instanceof Error ? error.message.slice(0, 500) : "Gateway error",
             },
@@ -338,7 +342,7 @@ export class PaymentService {
               newStatus: PAYMENT_ATTEMPT_STATUSES.FAILED,
               actorType: PaymentActorType.SYSTEM,
               actorId: null,
-              reason: "Gateway session creation failed",
+              reason: `Payment session creation failed via ${providerLabel}`,
               failedAt: new Date(),
             },
             tx,
@@ -442,6 +446,18 @@ export class PaymentService {
       verified.currency,
     );
 
+    const providerLabel =
+      PAYMENT_PROVIDER_LABELS[payment.provider as PaymentProviderCode] ??
+      payment.provider;
+    const verifiedReason =
+      verified.status === PAYMENT_ATTEMPT_STATUSES.CAPTURED
+        ? `Payment captured via ${providerLabel}`
+        : verified.status === PAYMENT_ATTEMPT_STATUSES.AUTHORIZED
+          ? `Payment authorized via ${providerLabel}`
+          : verified.status === PAYMENT_ATTEMPT_STATUSES.FAILED
+            ? `Payment failed via ${providerLabel}`
+            : `Payment verified via ${providerLabel}`;
+
     const updated = await this.applyPaymentOutcome({
       payment,
       providerPaymentId: verified.providerPaymentId,
@@ -452,7 +468,7 @@ export class PaymentService {
       actorId: userId,
       failureCode: verified.failureCode ?? null,
       failureReason: verified.failureReason ?? null,
-      reason: `Checkout verified via ${payment.provider}`,
+      reason: verifiedReason,
     });
 
     logger.info(
@@ -503,22 +519,50 @@ export class PaymentService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       ) {
-        logger.info(
-          {
-            event: "payments.webhook.duplicate_ignored",
-            provider,
-            providerEventId: event.providerEventId,
-            eventType: event.eventType,
-          },
-          "Duplicate webhook event ignored",
+        const existingEvent = await this.paymentRepository.findWebhookEvent(
+          provider as PaymentProvider,
+          event.providerEventId,
         );
-        return {
-          received: true,
-          duplicate: true,
-          eventId: event.providerEventId,
-        };
+        if (
+          existingEvent &&
+          existingEvent.processingStatus === WebhookProcessingStatus.FAILED
+        ) {
+          logger.info(
+            {
+              event: "payments.webhook.retry_after_failure",
+              provider,
+              providerEventId: event.providerEventId,
+              eventType: event.eventType,
+              previousRetryCount: existingEvent.retryCount,
+            },
+            "Retrying previously failed webhook event",
+          );
+          webhookRecord = await this.paymentRepository.updateWebhookEvent(
+            existingEvent.id,
+            {
+              processingStatus: WebhookProcessingStatus.RECEIVED,
+              errorMessage: null,
+            },
+          );
+        } else {
+          logger.info(
+            {
+              event: "payments.webhook.duplicate_ignored",
+              provider,
+              providerEventId: event.providerEventId,
+              eventType: event.eventType,
+            },
+            "Duplicate webhook event ignored",
+          );
+          return {
+            received: true,
+            duplicate: true,
+            eventId: event.providerEventId,
+          };
+        }
+      } else {
+        throw error;
       }
-      throw error;
     }
 
     try {
@@ -672,6 +716,16 @@ export class PaymentService {
               ? PaymentTransactionType.FAIL
               : PaymentTransactionType.VERIFY;
 
+        const txStatus =
+          newStatus === PAYMENT_ATTEMPT_STATUSES.CAPTURED ||
+          newStatus === PAYMENT_ATTEMPT_STATUSES.AUTHORIZED
+            ? PAYMENT_TRANSACTION_STATUSES.SUCCESS
+            : newStatus === PAYMENT_ATTEMPT_STATUSES.FAILED
+              ? PAYMENT_TRANSACTION_STATUSES.FAILED
+              : newStatus === PAYMENT_ATTEMPT_STATUSES.CANCELLED
+                ? PAYMENT_TRANSACTION_STATUSES.CANCELLED
+                : PAYMENT_TRANSACTION_STATUSES.PENDING;
+
         await this.paymentRepository.createTransaction(
           {
             paymentId: payment.id,
@@ -679,7 +733,7 @@ export class PaymentService {
             providerTransactionId: params.providerPaymentId,
             amount: params.amount,
             currency: params.currency,
-            status: newStatus,
+            status: txStatus,
             failureReason: params.failureReason ?? null,
           },
           tx,
@@ -724,6 +778,10 @@ export class PaymentService {
                 { paidAt: now, tx },
               );
               if (order.status === ORDER_STATUS_CODES.PENDING) {
+                const providerLabel =
+                  PAYMENT_PROVIDER_LABELS[
+                    payment.provider as PaymentProviderCode
+                  ] ?? payment.provider;
                 await this.orderService.changeStatus(
                   {
                     orderId: order.id,
@@ -734,7 +792,7 @@ export class PaymentService {
                         ? ORDER_STATUS_ACTOR_TYPES.WEBHOOK
                         : ORDER_STATUS_ACTOR_TYPES.SYSTEM,
                     actorId: null,
-                    reason: `Payment captured via ${payment.provider}`,
+                    reason: `Payment captured via ${providerLabel}`,
                   },
                   tx,
                 );

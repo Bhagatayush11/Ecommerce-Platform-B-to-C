@@ -115,6 +115,7 @@ describe("PaymentService", () => {
         .fn()
         .mockResolvedValue({ _sum: { amount: null } }),
       createWebhookEvent: vi.fn(),
+      findWebhookEvent: vi.fn().mockResolvedValue(null),
       updateWebhookEvent: vi.fn(),
       createAuditLog: vi.fn().mockResolvedValue({ id: "paudit-1" }),
       findStalePendingPayments: vi.fn().mockResolvedValue([]),

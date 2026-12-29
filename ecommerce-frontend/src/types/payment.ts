@@ -94,6 +94,8 @@ export interface PaymentStatusHistoryEntry {
   previousStatus: PaymentAttemptStatus | null;
   newStatus: PaymentAttemptStatus;
   actorType: PaymentActorType;
+  actorLabel?: string;
+  provider?: PaymentProviderCode;
   actorId: string | null;
   reason: string | null;
   createdAt: string;
