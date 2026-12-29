@@ -101,6 +101,7 @@ enum WebhookProcessingStatus {
 enum PaymentActorType {
   CUSTOMER
   ADMIN
+  PROVIDER
   SYSTEM
   WEBHOOK
 }

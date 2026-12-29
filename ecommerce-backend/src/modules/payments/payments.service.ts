@@ -50,6 +50,7 @@ import {
   assertProviderSupportsCurrency,
   decimalStringsEqual,
   decimalToMinorUnits,
+  extractProviderError,
   minorUnitsToDecimal,
   normalizeCurrency,
 } from "./payment.utils";
@@ -292,7 +293,7 @@ export class PaymentService {
               paymentId: payment.id,
               expectedStatus: PAYMENT_ATTEMPT_STATUSES.CREATED,
               newStatus: session.status,
-              actorType: PaymentActorType.SYSTEM,
+              actorType: PaymentActorType.PROVIDER,
               actorId: null,
               reason: `Payment session created via ${providerLabel}`,
             },
@@ -320,6 +321,7 @@ export class PaymentService {
         checkout: session.clientPayload,
       };
     } catch (error) {
+      const providerError = extractProviderError(error);
       await this.paymentRepository
         .runInTransaction(async (tx) => {
           const providerLabel = PAYMENT_PROVIDER_LABELS[input.provider];
@@ -330,8 +332,7 @@ export class PaymentService {
               amount,
               currency,
               status: PAYMENT_TRANSACTION_STATUSES.FAILED,
-              failureReason:
-                error instanceof Error ? error.message.slice(0, 500) : "Gateway error",
+              failureReason: providerError.message,
             },
             tx,
           );
@@ -340,7 +341,7 @@ export class PaymentService {
               paymentId: payment.id,
               expectedStatus: PAYMENT_ATTEMPT_STATUSES.CREATED,
               newStatus: PAYMENT_ATTEMPT_STATUSES.FAILED,
-              actorType: PaymentActorType.SYSTEM,
+              actorType: PaymentActorType.PROVIDER,
               actorId: null,
               reason: `Payment session creation failed via ${providerLabel}`,
               failedAt: new Date(),
@@ -357,6 +358,8 @@ export class PaymentService {
           orderId: order.id,
           userId,
           provider: input.provider,
+          errorCode: providerError.code,
+          errorMessage: providerError.message,
         },
         "Payment initiation failed",
       );
@@ -494,11 +497,26 @@ export class PaymentService {
     input: VerifyWebhookInput,
   ): Promise<{ received: true; duplicate: boolean; eventId: string }> {
     const gateway = this.gatewayFactory.getGateway(provider);
-    const event = await gateway.verifyWebhookSignature(input);
+    let event: NormalizedWebhookEvent;
+    try {
+      event = await gateway.verifyWebhookSignature(input);
+    } catch (error) {
+      const verifyError = extractProviderError(error);
+      logger.warn(
+        {
+          event: "payments.webhook.signature_failed",
+          provider,
+          errorCode: verifyError.code,
+          errorMessage: verifyError.message,
+        },
+        "Webhook signature verification failed",
+      );
+      throw error;
+    }
 
     logger.info(
       {
-        event: "payments.webhook.received",
+        event: "payments.webhook.signature_verified",
         provider,
         providerEventId: event.providerEventId,
         eventType: event.eventType,
@@ -514,6 +532,16 @@ export class PaymentService {
         eventType: event.eventType,
         payloadSummary: event.payloadSummary as Prisma.InputJsonValue,
       });
+      logger.info(
+        {
+          event: "payments.webhook.persisted",
+          provider,
+          providerEventId: event.providerEventId,
+          eventType: event.eventType,
+          webhookEventId: webhookRecord.id,
+        },
+        "Webhook event persisted",
+      );
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -573,10 +601,10 @@ export class PaymentService {
         eventId: event.providerEventId,
       };
     } catch (error) {
+      const processingError = extractProviderError(error);
       await this.paymentRepository.updateWebhookEvent(webhookRecord.id, {
         processingStatus: WebhookProcessingStatus.FAILED,
-        errorMessage:
-          error instanceof Error ? error.message.slice(0, 1000) : "Processing error",
+        errorMessage: processingError.message.slice(0, 1000),
         incrementRetry: true,
       });
       logger.error(
@@ -585,6 +613,8 @@ export class PaymentService {
           provider,
           providerEventId: event.providerEventId,
           eventType: event.eventType,
+          errorCode: processingError.code,
+          errorMessage: processingError.message,
         },
         "Webhook processing failed",
       );
@@ -988,10 +1018,10 @@ export class PaymentService {
 
       return toRefundDTO(updatedRefund);
     } catch (error) {
+      const providerError = extractProviderError(error);
       await this.paymentRepository.updateRefund(reserved.refund.id, {
         status: RefundStatus.FAILED,
-        failureReason:
-          error instanceof Error ? error.message.slice(0, 500) : "Refund failed",
+        failureReason: providerError.message,
       });
       await this.paymentRepository.createAuditLog({
         entityType: PAYMENT_AUDIT_ENTITY_TYPES.REFUND,
@@ -999,17 +1029,31 @@ export class PaymentService {
         action: PAYMENT_AUDIT_ACTIONS.REFUND_FAILED,
         actorId: adminId,
         oldValue: { status: RefundStatus.PENDING },
-        newValue: { status: RefundStatus.FAILED },
+        newValue: {
+          status: RefundStatus.FAILED,
+          failureCode: providerError.code,
+          failureReason: providerError.message,
+          providerStatusCode: providerError.statusCode,
+        },
       });
       logger.error(
         {
           event: "payments.refund.failed",
           refundId: reserved.refund.id,
           paymentId,
+          orderId: reserved.locked.order_id,
+          provider: reserved.locked.provider,
+          providerPaymentId: reserved.locked.provider_payment_id,
+          errorCode: providerError.code,
+          errorMessage: providerError.message,
+          providerStatusCode: providerError.statusCode,
         },
         "Refund initiation failed",
       );
-      throw error;
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new Error(providerError.message);
     }
   }
 
@@ -1090,10 +1134,10 @@ export class PaymentService {
                 paymentId: locked.id,
                 expectedStatus: locked.status as PaymentAttemptStatusCode,
                 newStatus: nextPaymentStatus,
-                actorType: PaymentActorType.SYSTEM,
+                actorType: PaymentActorType.PROVIDER,
                 actorId: null,
                 refundedAmount: totalRefundedStr,
-                reason: "Refund succeeded",
+                reason: `Refund succeeded via ${PAYMENT_PROVIDER_LABELS[locked.provider as PaymentProviderCode] ?? locked.provider}`,
               },
               tx,
             );
@@ -1154,11 +1198,11 @@ export class PaymentService {
             newStatus: details.status,
             amount: details.amount,
             currency: details.currency,
-            actorType: PaymentActorType.SYSTEM,
+            actorType: PaymentActorType.PROVIDER,
             actorId: null,
             failureCode: details.failureCode ?? null,
             failureReason: details.failureReason ?? null,
-            reason: "Reconciled with provider API",
+            reason: `Reconciled with ${PAYMENT_PROVIDER_LABELS[provider] ?? provider} API`,
           });
           await this.paymentRepository.createAuditLog({
             entityType: PAYMENT_AUDIT_ENTITY_TYPES.PAYMENT,

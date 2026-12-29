@@ -15,6 +15,16 @@ export class PaymentWebhookController {
   private handleProviderWebhook(provider: PaymentProviderCode) {
     return async (req: Request, res: Response, next: NextFunction) => {
       try {
+        logger.info(
+          {
+            event: "payments.webhook.received",
+            provider,
+            contentType: req.headers["content-type"] ?? null,
+            hasRawBody: Boolean(req.rawBody && req.rawBody.length > 0),
+          },
+          "Webhook request received",
+        );
+
         if (!req.rawBody || req.rawBody.length === 0) {
           logger.warn(
             {

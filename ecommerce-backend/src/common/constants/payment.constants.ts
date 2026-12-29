@@ -93,6 +93,7 @@ export type RefundStatusCode =
 export const PAYMENT_ACTOR_TYPES = {
   CUSTOMER: "CUSTOMER",
   ADMIN: "ADMIN",
+  PROVIDER: "PROVIDER",
   SYSTEM: "SYSTEM",
   WEBHOOK: "WEBHOOK",
 } as const;
@@ -117,6 +118,7 @@ export function formatPaymentActorLabel(
       return "Admin";
     case PAYMENT_ACTOR_TYPES.WEBHOOK:
       return `${providerLabel} Webhook`;
+    case PAYMENT_ACTOR_TYPES.PROVIDER:
     case PAYMENT_ACTOR_TYPES.SYSTEM:
     default:
       return providerLabel;

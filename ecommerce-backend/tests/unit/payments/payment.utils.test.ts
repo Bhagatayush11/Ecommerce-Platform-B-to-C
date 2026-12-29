@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { PAYMENT_PROVIDERS } from "../../../src/common/constants";
+import {
+  PAYMENT_ACTOR_TYPES,
+  PAYMENT_PROVIDERS,
+  formatPaymentActorLabel,
+} from "../../../src/common/constants";
 import {
   assertProviderSupportsCurrency,
   decimalStringsEqual,
   decimalToMinorUnits,
+  extractProviderError,
   minorUnitsToDecimal,
 } from "../../../src/modules/payments/payment.utils";
 
@@ -40,5 +45,66 @@ describe("payment.utils", () => {
     expect(() =>
       assertProviderSupportsCurrency(PAYMENT_PROVIDERS.RAZORPAY, "INR"),
     ).not.toThrow();
+  });
+
+  it("extracts safe structured details from Razorpay plain-object and standard errors", () => {
+    expect(
+      extractProviderError({
+        statusCode: 400,
+        error: {
+          code: "BAD_REQUEST_ERROR",
+          description: "The refund amount cannot exceed the payment amount",
+        },
+      }),
+    ).toEqual({
+      code: "BAD_REQUEST_ERROR",
+      message: "The refund amount cannot exceed the payment amount",
+      statusCode: 400,
+    });
+
+    expect(extractProviderError(new Error("Network timeout"))).toEqual({
+      code: null,
+      message: "Network timeout",
+      statusCode: null,
+    });
+
+    expect(extractProviderError("unexpected")).toEqual({
+      code: null,
+      message: "Provider request failed",
+      statusCode: null,
+    });
+  });
+
+  it("formats actor labels without exposing SYSTEM", () => {
+    expect(
+      formatPaymentActorLabel(
+        PAYMENT_ACTOR_TYPES.CUSTOMER,
+        PAYMENT_PROVIDERS.RAZORPAY,
+      ),
+    ).toBe("Customer");
+    expect(
+      formatPaymentActorLabel(
+        PAYMENT_ACTOR_TYPES.ADMIN,
+        PAYMENT_PROVIDERS.RAZORPAY,
+      ),
+    ).toBe("Admin");
+    expect(
+      formatPaymentActorLabel(
+        PAYMENT_ACTOR_TYPES.PROVIDER,
+        PAYMENT_PROVIDERS.RAZORPAY,
+      ),
+    ).toBe("Razorpay");
+    expect(
+      formatPaymentActorLabel(
+        PAYMENT_ACTOR_TYPES.SYSTEM,
+        PAYMENT_PROVIDERS.STRIPE,
+      ),
+    ).toBe("Stripe");
+    expect(
+      formatPaymentActorLabel(
+        PAYMENT_ACTOR_TYPES.WEBHOOK,
+        PAYMENT_PROVIDERS.PAYPAL,
+      ),
+    ).toBe("PayPal Webhook");
   });
 });

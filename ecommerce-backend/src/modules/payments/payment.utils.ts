@@ -99,3 +99,80 @@ export function headerValue(
   }
   return value;
 }
+
+export interface ExtractedProviderError {
+  code: string | null;
+  message: string;
+  statusCode: number | null;
+}
+
+/**
+ * Extracts safe, structured error metadata from gateway SDK errors.
+ * Razorpay SDK rejects with plain objects ({ statusCode, error: { code, description } })
+ * rather than Error instances; never returns secrets or raw request headers.
+ */
+export function extractProviderError(error: unknown): ExtractedProviderError {
+  if (error instanceof Error) {
+    const maybeCode =
+      "code" in error && typeof error.code === "string" ? error.code : null;
+    const maybeStatus =
+      "statusCode" in error && typeof error.statusCode === "number"
+        ? error.statusCode
+        : null;
+    return {
+      code: maybeCode,
+      message: error.message.slice(0, 500),
+      statusCode: maybeStatus,
+    };
+  }
+
+  if (typeof error === "object" && error !== null) {
+    const obj = error as Record<string, unknown>;
+    const statusCode =
+      typeof obj.statusCode === "number" ? obj.statusCode : null;
+
+    if (typeof obj.error === "object" && obj.error !== null) {
+      const inner = obj.error as Record<string, unknown>;
+      const code = typeof inner.code === "string" ? inner.code : null;
+      const description =
+        typeof inner.description === "string"
+          ? inner.description
+          : typeof inner.reason === "string"
+            ? inner.reason
+            : typeof inner.message === "string"
+              ? inner.message
+              : null;
+      if (description || code) {
+        return {
+          code,
+          message: (description ?? code ?? "Provider request failed").slice(
+            0,
+            500,
+          ),
+          statusCode,
+        };
+      }
+    }
+
+    const code = typeof obj.code === "string" ? obj.code : null;
+    const message =
+      typeof obj.description === "string"
+        ? obj.description
+        : typeof obj.message === "string"
+          ? obj.message
+          : null;
+    if (message || code) {
+      return {
+        code,
+        message: (message ?? code ?? "Provider request failed").slice(0, 500),
+        statusCode,
+      };
+    }
+  }
+
+  return {
+    code: null,
+    message: "Provider request failed",
+    statusCode: null,
+  };
+}

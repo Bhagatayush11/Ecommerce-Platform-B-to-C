@@ -76,13 +76,16 @@ function normalizeFallbackPath(path: string): string {
 
 export function normalizeRequestRoute(req: Request): string {
   const routePath = req.route?.path;
+  const rawOriginalPath = (req.originalUrl ?? req.path ?? "/").split("?", 1)[0];
   const path =
     typeof routePath === "string"
-      ? `${req.baseUrl}/${routePath}`
-      : req.path;
+      ? req.baseUrl
+        ? `${req.baseUrl}/${routePath}`
+        : normalizeFallbackPath(rawOriginalPath)
+      : rawOriginalPath;
   const normalizedPath = path.replace(/\/+/g, "/");
   const safePath =
-    typeof routePath === "string"
+    typeof routePath === "string" && req.baseUrl
       ? normalizeRoutePattern(normalizedPath)
       : normalizeFallbackPath(normalizedPath);
   return safePath.length > 1 ? safePath.replace(/\/+$/, "") : "/";
