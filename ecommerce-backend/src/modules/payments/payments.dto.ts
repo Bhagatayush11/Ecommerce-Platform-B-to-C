@@ -96,6 +96,19 @@ export interface PaymentListDTO {
   pagination: PaymentPaginationDTO;
 }
 
+export interface PaymentProviderPublicConfigDTO {
+  publishableKey?: string | null;
+  clientId?: string | null;
+  mode?: "sandbox" | "live" | null;
+}
+
+export interface PaymentProviderOptionDTO {
+  code: PaymentProviderCode;
+  enabled: boolean;
+  supportedCurrencies: readonly string[];
+  publicConfig?: PaymentProviderPublicConfigDTO;
+}
+
 export interface ReconciliationResultDTO {
   checkedPayments: number;
   updatedPayments: number;

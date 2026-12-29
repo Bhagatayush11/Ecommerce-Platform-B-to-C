@@ -25,6 +25,19 @@ export class PaymentController {
     return req.user.id;
   }
 
+  listAvailableProviders = async (
+    _req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const providers = this.paymentService.listAvailableProviders();
+      res.status(HTTP_STATUS.OK).json({ data: providers });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   createPayment = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await this.paymentService.createPayment(

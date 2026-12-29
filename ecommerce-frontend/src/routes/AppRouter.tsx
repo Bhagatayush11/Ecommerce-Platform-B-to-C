@@ -74,6 +74,31 @@ const OrderConfirmationPage = lazy(() =>
     default: module.OrderConfirmationPage,
   })),
 );
+const CheckoutPage = lazy(() =>
+  import("../pages/checkout/CheckoutPage").then((module) => ({
+    default: module.CheckoutPage,
+  })),
+);
+const PaymentSuccessPage = lazy(() =>
+  import("../pages/checkout/PaymentSuccessPage").then((module) => ({
+    default: module.PaymentSuccessPage,
+  })),
+);
+const PaymentFailurePage = lazy(() =>
+  import("../pages/checkout/PaymentFailurePage").then((module) => ({
+    default: module.PaymentFailurePage,
+  })),
+);
+const PaymentManagementPage = lazy(() =>
+  import("../pages/dashboard/PaymentManagementPage").then((module) => ({
+    default: module.PaymentManagementPage,
+  })),
+);
+const PaymentDetailPage = lazy(() =>
+  import("../pages/dashboard/PaymentDetailPage").then((module) => ({
+    default: module.PaymentDetailPage,
+  })),
+);
 const DashboardLayout = lazy(() =>
   import("../layouts/DashboardLayout").then((module) => ({
     default: module.DashboardLayout,
@@ -265,6 +290,34 @@ export function AppRouter() {
                   </Suspense>
                 }
               />
+              <Route
+                path="/checkout"
+                element={
+                  <Suspense fallback={<LoadingState label="Loading checkout" />}>
+                    <CheckoutPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/payment/success"
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Verifying payment" />}
+                  >
+                    <PaymentSuccessPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/payment/failure"
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Loading payment status" />}
+                  >
+                    <PaymentFailurePage />
+                  </Suspense>
+                }
+              />
             </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />
@@ -368,6 +421,36 @@ export function AppRouter() {
                   </Suspense>
                 }
                 path="orders/:orderId"
+              />
+            </Route>
+            <Route
+              element={
+                <RequireAdmin
+                  requiredPermissions={[ADMIN_PERMISSIONS.PAYMENTS_READ]}
+                />
+              }
+            >
+              <Route
+                element={
+                  <Suspense
+                    fallback={
+                      <LoadingState label="Loading payment management" />
+                    }
+                  >
+                    <PaymentManagementPage />
+                  </Suspense>
+                }
+                path="payments"
+              />
+              <Route
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Loading payment details" />}
+                  >
+                    <PaymentDetailPage />
+                  </Suspense>
+                }
+                path="payments/:paymentId"
               />
             </Route>
             <Route

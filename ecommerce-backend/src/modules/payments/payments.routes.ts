@@ -101,6 +101,9 @@ export function createPaymentsRouter(prisma: PrismaClient) {
     controller.listRefundsForPayment,
   );
 
+  // Public provider discovery endpoint (exposes only non-secret public metadata)
+  router.get("/providers", controller.listAvailableProviders);
+
   // Customer payment endpoints
   router.post(
     "/",

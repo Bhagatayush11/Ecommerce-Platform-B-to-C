@@ -19,7 +19,10 @@ import {
   PAYMENT_AUDIT_ENTITY_TYPES,
   PAYMENT_CONSTANTS,
   PAYMENT_ERROR_MESSAGES,
+  PAYMENT_PROVIDERS,
+  PAYMENT_PROVIDER_VALUES,
   PAYMENT_STATUS_TRANSITIONS,
+  PROVIDER_SUPPORTED_CURRENCIES,
   REFUND_STATUSES,
   type OrderStatusCode,
   type PaymentAttemptStatusCode,
@@ -52,6 +55,7 @@ import {
   PaymentCheckoutResponseDTO,
   PaymentDetailDTO,
   PaymentListDTO,
+  PaymentProviderOptionDTO,
   PaymentSummaryDTO,
   ReconciliationResultDTO,
   RefundDTO,
@@ -390,7 +394,7 @@ export class PaymentService {
       payment.provider as PaymentProviderCode,
     );
 
-    const verified = await gateway.verifyCheckoutPayment({
+    let verified = await gateway.verifyCheckoutPayment({
       paymentId: payment.id,
       orderId: payment.orderId,
       expectedAmount: payment.amount.toFixed(2),
@@ -400,6 +404,36 @@ export class PaymentService {
       providerSessionId: input.providerSessionId ?? payment.providerSessionId,
       signature: input.signature ?? null,
     });
+
+    // PayPal orders return APPROVED (mapped to AUTHORIZED) after buyer approval
+    // in the JS SDK; capture server-side so funds are actually settled.
+    if (
+      payment.provider === PAYMENT_PROVIDERS.PAYPAL &&
+      verified.status === PAYMENT_ATTEMPT_STATUSES.AUTHORIZED
+    ) {
+      const captured = await gateway.capturePayment({
+        providerPaymentId:
+          verified.providerPaymentId ??
+          verified.providerOrderId ??
+          payment.providerOrderId ??
+          "",
+        providerOrderId: verified.providerOrderId ?? payment.providerOrderId,
+        amount: verified.amount,
+        currency: verified.currency,
+      });
+      verified = {
+        ...verified,
+        verified: captured.status === PAYMENT_ATTEMPT_STATUSES.CAPTURED,
+        providerPaymentId: captured.providerPaymentId,
+        providerOrderId: captured.providerOrderId,
+        amount: captured.amount,
+        currency: captured.currency,
+        status: captured.status,
+        rawStatus: captured.rawStatus,
+        failureCode: captured.failureCode ?? null,
+        failureReason: captured.failureReason ?? null,
+      };
+    }
 
     this.assertVerifiedAmountAndCurrency(
       payment.amount.toFixed(2),
@@ -1152,6 +1186,30 @@ export class PaymentService {
       updatedRefunds,
       retriedWebhooks: failedWebhooks.length,
     };
+  }
+
+  listAvailableProviders(): PaymentProviderOptionDTO[] {
+    return PAYMENT_PROVIDER_VALUES.map((code) => {
+      const enabled = this.gatewayFactory.isConfigured(code);
+      const option: PaymentProviderOptionDTO = {
+        code,
+        enabled,
+        supportedCurrencies: PROVIDER_SUPPORTED_CURRENCIES[code],
+      };
+
+      if (enabled && code === PAYMENT_PROVIDERS.STRIPE) {
+        option.publicConfig = {
+          publishableKey: env.STRIPE_PUBLISHABLE_KEY ?? null,
+        };
+      } else if (enabled && code === PAYMENT_PROVIDERS.PAYPAL) {
+        option.publicConfig = {
+          clientId: env.PAYPAL_CLIENT_ID ?? null,
+          mode: env.PAYPAL_MODE,
+        };
+      }
+
+      return option;
+    });
   }
 
   async getMyPaymentById(

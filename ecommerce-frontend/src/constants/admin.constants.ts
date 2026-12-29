@@ -10,6 +10,8 @@ export const ADMIN_PERMISSIONS = {
   CATEGORIES_MANAGE: "categories:manage",
   ORDERS_READ: "orders:read",
   ORDERS_UPDATE: "orders:update",
+  PAYMENTS_READ: "payments:read",
+  PAYMENTS_REFUND: "payments:refund",
   INVENTORY_READ: "inventory:read",
   INVENTORY_UPDATE: "inventory:update",
   INVENTORY_ADJUST: "inventory:adjust",

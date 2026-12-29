@@ -173,7 +173,7 @@ export function CartPage() {
             isBusy={isMutating}
             onCheckout={() => {
               if (cart.items.length === 0 || hasUnpurchasableItems) return;
-              setCheckoutOpen(true);
+              navigate("/checkout");
             }}
           />
         </div>

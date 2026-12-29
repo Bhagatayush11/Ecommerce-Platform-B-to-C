@@ -1,6 +1,7 @@
 import {
   Boxes,
   ClipboardList,
+  CreditCard,
   LayoutDashboard,
   Package,
   Tags,
@@ -53,6 +54,13 @@ const navigation = [
     end: false,
     permission: ADMIN_PERMISSIONS.ORDERS_READ,
     icon: ClipboardList,
+  },
+  {
+    label: "Payments",
+    to: "/dashboard/payments",
+    end: false,
+    permission: ADMIN_PERMISSIONS.PAYMENTS_READ,
+    icon: CreditCard,
   },
 ] as const;
 
