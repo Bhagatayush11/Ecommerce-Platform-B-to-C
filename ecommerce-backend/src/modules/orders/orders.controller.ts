@@ -11,6 +11,7 @@ import type {
   CreateOrderInput,
   ListAdminOrdersInput,
   ListMyOrdersInput,
+  ListOrderAuditLogsInput,
   OrderHistoryQueryInput,
   OrderParams,
   UpdateOrderStatusInput,
@@ -105,6 +106,21 @@ export class OrderController {
     try {
       const result = await this.orderService.listAllOrders(
         req.query as unknown as ListAdminOrdersInput,
+      );
+      res.status(HTTP_STATUS.OK).json(result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  listAdminOrderAuditLogs = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const result = await this.orderService.listAdminOrderAuditLogs(
+        req.query as unknown as ListOrderAuditLogsInput,
       );
       res.status(HTTP_STATUS.OK).json(result);
     } catch (error) {

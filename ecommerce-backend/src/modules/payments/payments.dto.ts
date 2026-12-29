@@ -120,6 +120,24 @@ export interface ReconciliationResultDTO {
   retriedWebhooks: number;
 }
 
+export interface PaymentAuditLogDTO {
+  id: string;
+  entityType: string;
+  entityId: string;
+  action: string;
+  actorId: string | null;
+  actorType: string | null;
+  provider: string | null;
+  oldValue: unknown;
+  newValue: unknown;
+  createdAt: Date;
+}
+
+export interface PaymentAuditLogListDTO {
+  data: PaymentAuditLogDTO[];
+  pagination: PaymentPaginationDTO;
+}
+
 export function toRefundDTO(record: RefundRecord): RefundDTO {
   return {
     id: record.id,

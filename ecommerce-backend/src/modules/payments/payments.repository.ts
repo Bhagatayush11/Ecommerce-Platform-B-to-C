@@ -21,7 +21,10 @@ import {
   refundSelect,
   RefundRecord,
 } from "./payments.select";
-import type { ListAdminPaymentsInput } from "./payments.validation";
+import type {
+  ListAdminPaymentsInput,
+  ListPaymentAuditLogsInput,
+} from "./payments.validation";
 
 export type PaymentDbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -606,6 +609,37 @@ export class PaymentRepository {
       orderBy: { receivedAt: "asc" },
       take: limit,
     });
+  }
+
+  async findAuditLogs(filters: ListPaymentAuditLogsInput) {
+    const page = filters.page ?? PAYMENT_CONSTANTS.DEFAULT_PAGE;
+    const limit = filters.limit ?? PAYMENT_CONSTANTS.DEFAULT_LIMIT;
+    const where: Prisma.PaymentAuditLogWhereInput = {
+      ...(filters.entityType ? { entityType: filters.entityType } : {}),
+      ...(filters.entityId ? { entityId: filters.entityId } : {}),
+      ...(filters.action ? { action: filters.action } : {}),
+      ...(filters.actorId ? { actorId: filters.actorId } : {}),
+      ...(filters.startDate || filters.endDate
+        ? {
+            createdAt: {
+              ...(filters.startDate ? { gte: filters.startDate } : {}),
+              ...(filters.endDate ? { lte: filters.endDate } : {}),
+            },
+          }
+        : {}),
+    };
+
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.paymentAuditLog.findMany({
+        where,
+        orderBy: [{ createdAt: filters.sortOrder ?? "desc" }, { id: "desc" }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.paymentAuditLog.count({ where }),
+    ]);
+
+    return { data, total };
   }
 
   // Append-only payment audit log: intentionally exposes create only.

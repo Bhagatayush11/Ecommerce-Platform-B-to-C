@@ -132,6 +132,37 @@ export const orderHistoryQuerySchema = z
   })
   .strict();
 
+export const listOrderAuditLogsSchema = z
+  .object({
+    ...paginationFields,
+    orderId: z
+      .string()
+      .trim()
+      .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.ID_MAX_LENGTH)
+      .optional(),
+    action: z.string().trim().min(1).max(100).optional(),
+    actorId: z
+      .string()
+      .trim()
+      .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.ID_MAX_LENGTH)
+      .optional(),
+    startDate: dateQuerySchema.optional(),
+    endDate: dateQuerySchema.optional(),
+    sortOrder: z.enum(["asc", "desc"]).default("desc"),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.startDate && data.endDate && data.startDate > data.endDate) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["startDate"],
+        message: ORDER_ERROR_MESSAGES.INVALID_DATE_RANGE,
+      });
+    }
+  });
+
 export type OrderParams = z.infer<typeof orderParamsSchema>;
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type ListMyOrdersInput = z.infer<typeof listMyOrdersSchema>;
@@ -139,3 +170,4 @@ export type ListAdminOrdersInput = z.infer<typeof listAdminOrdersSchema>;
 export type CancelOrderInput = z.infer<typeof cancelOrderSchema>;
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
 export type OrderHistoryQueryInput = z.infer<typeof orderHistoryQuerySchema>;
+export type ListOrderAuditLogsInput = z.infer<typeof listOrderAuditLogsSchema>;

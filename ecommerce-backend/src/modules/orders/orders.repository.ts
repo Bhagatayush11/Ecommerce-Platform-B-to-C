@@ -24,6 +24,7 @@ import {
 import type {
   ListAdminOrdersInput,
   ListMyOrdersInput,
+  ListOrderAuditLogsInput,
   OrderHistoryQueryInput,
 } from "./orders.validation";
 
@@ -353,6 +354,37 @@ export class OrderRepository {
       },
       select: { id: true },
     });
+  }
+
+  async findAuditLogs(filters: ListOrderAuditLogsInput) {
+    const page = filters.page ?? APP_CONSTANTS.ORDER_DEFAULT_PAGE;
+    const limit = filters.limit ?? APP_CONSTANTS.ORDER_DEFAULT_LIMIT;
+    const where: Prisma.AuditLogWhereInput = {
+      entityType: "ORDER",
+      ...(filters.orderId ? { entityId: filters.orderId } : {}),
+      ...(filters.action ? { action: filters.action } : {}),
+      ...(filters.actorId ? { actorId: filters.actorId } : {}),
+      ...(filters.startDate || filters.endDate
+        ? {
+            createdAt: {
+              ...(filters.startDate ? { gte: filters.startDate } : {}),
+              ...(filters.endDate ? { lte: filters.endDate } : {}),
+            },
+          }
+        : {}),
+    };
+
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.auditLog.findMany({
+        where,
+        orderBy: [{ createdAt: filters.sortOrder ?? "desc" }, { id: "desc" }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.auditLog.count({ where }),
+    ]);
+
+    return { data, total };
   }
 
   updatePaymentStatus(

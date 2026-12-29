@@ -1393,6 +1393,59 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
       },
     },
+    "/admin/orders/audit-logs": {
+      get: {
+        tags: ["Orders"],
+        operationId: "listAdminOrderAuditLogs",
+        summary: "List order audit logs",
+        description:
+          "ADMIN-only endpoint requiring orders:read. Returns append-only order audit entries from ALL actors (CUSTOMER, ADMIN, WEBHOOK, SYSTEM).",
+        security: bearerSecurity,
+        parameters: [
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
+          { name: "orderId", in: "query", schema: { type: "string" } },
+          { name: "action", in: "query", schema: { type: "string" } },
+          { name: "actorId", in: "query", schema: { type: "string" } },
+          { name: "startDate", in: "query", schema: { type: "string", format: "date-time" } },
+          { name: "endDate", in: "query", schema: { type: "string", format: "date-time" } },
+          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"], default: "desc" } },
+        ],
+        responses: {
+          "200": { description: "Paginated order audit logs." },
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
+    "/payments/admin/audit-logs": {
+      get: {
+        tags: ["Payments"],
+        operationId: "listAdminPaymentAuditLogs",
+        summary: "List payment audit logs",
+        description:
+          "ADMIN-only endpoint requiring payments:read. Returns append-only payment, refund, and webhook audit entries from ALL actors (CUSTOMER, ADMIN, WEBHOOK, SYSTEM).",
+        security: bearerSecurity,
+        parameters: [
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
+          { name: "entityType", in: "query", schema: { type: "string", enum: ["PAYMENT", "REFUND", "WEBHOOK_EVENT"] } },
+          { name: "entityId", in: "query", schema: { type: "string" } },
+          { name: "action", in: "query", schema: { type: "string" } },
+          { name: "actorId", in: "query", schema: { type: "string" } },
+          { name: "startDate", in: "query", schema: { type: "string", format: "date-time" } },
+          { name: "endDate", in: "query", schema: { type: "string", format: "date-time" } },
+          { name: "sortOrder", in: "query", schema: { type: "string", enum: ["asc", "desc"], default: "desc" } },
+        ],
+        responses: {
+          "200": { description: "Paginated payment audit logs." },
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "500": responseRef("InternalServerError"),
+        },
+      },
+    },
     "/payments/providers": {
       get: {
         tags: ["Payments"],

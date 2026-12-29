@@ -37,6 +37,7 @@ import {
   AdminOrderDetailDTO,
   CANCELLABLE_ORDER_STATUSES,
   canTransitionOrderStatus,
+  OrderAuditLogListDTO,
   OrderDetailDTO,
   OrderListDTO,
   OrderStatusHistoryListDTO,
@@ -52,6 +53,7 @@ import type {
   CreateOrderInput,
   ListAdminOrdersInput,
   ListMyOrdersInput,
+  ListOrderAuditLogsInput,
   OrderHistoryQueryInput,
   UpdateOrderStatusInput,
 } from "./orders.validation";
@@ -207,39 +209,36 @@ export class OrderService {
         client,
       );
 
-      const shouldAudit =
-        actorType === ORDER_STATUS_ACTOR_TYPES.ADMIN ||
-        params.auditAction !== undefined;
-      if (shouldAudit) {
-        const action =
-          params.auditAction ??
-          (newStatus === ORDER_STATUS_CODES.CANCELLED
-            ? AUDIT_ACTIONS.ORDER_CANCELLED
+      const action =
+        params.auditAction ??
+        (newStatus === ORDER_STATUS_CODES.CANCELLED
+          ? AUDIT_ACTIONS.ORDER_CANCELLED
+          : newStatus === ORDER_STATUS_CODES.FAILED
+            ? AUDIT_ACTIONS.ORDER_FAILED
             : AUDIT_ACTIONS.ORDER_STATUS_UPDATED);
 
-        const oldValue: Prisma.InputJsonValue =
-          params.auditOldValue ?? {
-            status: expectedStatus,
-          };
-        const newValue: Prisma.InputJsonValue =
-          params.auditNewValue ?? {
-            status: newStatus,
-            ...(reason ? { reason } : {}),
-            actorType,
-          };
+      const oldValue: Prisma.InputJsonValue =
+        params.auditOldValue ?? {
+          status: expectedStatus,
+        };
+      const newValue: Prisma.InputJsonValue =
+        params.auditNewValue ?? {
+          status: newStatus,
+          ...(reason ? { reason } : {}),
+          actorType,
+        };
 
-        await this.orderRepository.createAuditLog(
-          {
-            entityType: AUDIT_ENTITY_TYPES.ORDER,
-            entityId: orderId,
-            action,
-            actorId,
-            oldValue,
-            newValue,
-          },
-          client,
-        );
-      }
+      await this.orderRepository.createAuditLog(
+        {
+          entityType: AUDIT_ENTITY_TYPES.ORDER,
+          entityId: orderId,
+          action,
+          actorId,
+          oldValue,
+          newValue,
+        },
+        client,
+      );
 
       const refreshed = await this.orderRepository.findById(orderId, client);
       if (!refreshed) {
@@ -361,19 +360,46 @@ export class OrderService {
     );
     const totalCents = subtotalCents - discountCents + shippingCents;
 
-    const order = await this.orderRepository.createOrder({
-      orderNumber: generateOrderNumber(),
-      userId,
-      idempotencyKey: input.idempotencyKey,
-      subtotal: centsToDecimalString(subtotalCents),
-      discountAmount: centsToDecimalString(discountCents),
-      shippingAmount: centsToDecimalString(shippingCents),
-      totalAmount: centsToDecimalString(totalCents),
-      currency: APP_CONSTANTS.ORDER_CURRENCY,
-      shippingAddress,
-      billingAddress,
-      notes: input.notes,
-      items: orderItems,
+    const order = await this.orderRepository.runInTransaction(async (tx) => {
+      const created = await this.orderRepository.createOrder(
+        {
+          orderNumber: generateOrderNumber(),
+          userId,
+          idempotencyKey: input.idempotencyKey,
+          subtotal: centsToDecimalString(subtotalCents),
+          discountAmount: centsToDecimalString(discountCents),
+          shippingAmount: centsToDecimalString(shippingCents),
+          totalAmount: centsToDecimalString(totalCents),
+          currency: APP_CONSTANTS.ORDER_CURRENCY,
+          shippingAddress,
+          billingAddress,
+          notes: input.notes,
+          items: orderItems,
+        },
+        tx,
+      );
+
+      await this.orderRepository.createAuditLog(
+        {
+          entityType: AUDIT_ENTITY_TYPES.ORDER,
+          entityId: created.id,
+          action: AUDIT_ACTIONS.ORDER_CREATED,
+          actorId: userId,
+          oldValue: null,
+          newValue: {
+            orderNumber: created.orderNumber,
+            status: created.status,
+            paymentStatus: created.paymentStatus,
+            totalAmount: created.totalAmount.toFixed(2),
+            currency: created.currency,
+            itemCount: created.items.length,
+            actorType: ORDER_STATUS_ACTOR_TYPES.CUSTOMER,
+          },
+        },
+        tx,
+      );
+
+      return created;
     });
 
     // Reserve stock only for items tracked by Inventory; compensate on failure.
@@ -437,6 +463,7 @@ export class OrderService {
         actorId: null,
         reason: "Checkout failed due to inventory reservation failure",
         inventoryReserved: false,
+        auditAction: AUDIT_ACTIONS.ORDER_FAILED,
       });
 
       throw error;
@@ -690,6 +717,43 @@ export class OrderService {
     return toAdminOrderDetailDTO(updated);
   }
 
+  async listAdminOrderAuditLogs(
+    filters: ListOrderAuditLogsInput,
+  ): Promise<OrderAuditLogListDTO> {
+    const page = filters.page ?? APP_CONSTANTS.ORDER_DEFAULT_PAGE;
+    const limit = filters.limit ?? APP_CONSTANTS.ORDER_DEFAULT_LIMIT;
+    const result = await this.orderRepository.findAuditLogs(filters);
+
+    return {
+      data: result.data.map((entry) => {
+        const newObj =
+          entry.newValue &&
+          typeof entry.newValue === "object" &&
+          !Array.isArray(entry.newValue)
+            ? (entry.newValue as Record<string, unknown>)
+            : null;
+        return {
+          id: entry.id,
+          entityType: entry.entityType,
+          entityId: entry.entityId,
+          action: entry.action,
+          actorId: entry.actorId,
+          actorType:
+            typeof newObj?.actorType === "string" ? newObj.actorType : null,
+          oldValue: entry.oldValue,
+          newValue: entry.newValue,
+          createdAt: entry.createdAt,
+        };
+      }),
+      pagination: {
+        page,
+        limit,
+        total: result.total,
+        totalPages: Math.ceil(result.total / limit),
+      },
+    };
+  }
+
   // Internal hook for Payments module
   async syncPaymentStatus(
     orderId: string,
@@ -701,12 +765,41 @@ export class OrderService {
       throw notFoundError(ORDER_ERROR_MESSAGES.NOT_FOUND);
     }
 
-    const updated = await this.orderRepository.updatePaymentStatus(
-      orderId,
-      paymentStatus,
-      options.paidAt,
-      options.tx,
-    );
+    const previousPaymentStatus = order.paymentStatus;
+    const execute = async (client: Prisma.TransactionClient) => {
+      const updatedOrder = await this.orderRepository.updatePaymentStatus(
+        orderId,
+        paymentStatus,
+        options.paidAt,
+        client,
+      );
+
+      if (previousPaymentStatus !== paymentStatus) {
+        await this.orderRepository.createAuditLog(
+          {
+            entityType: AUDIT_ENTITY_TYPES.ORDER,
+            entityId: orderId,
+            action: AUDIT_ACTIONS.ORDER_PAYMENT_STATUS_CHANGED,
+            actorId: null,
+            oldValue: { paymentStatus: previousPaymentStatus },
+            newValue: {
+              paymentStatus,
+              ...(options.paidAt
+                ? { paidAt: options.paidAt.toISOString() }
+                : {}),
+            },
+          },
+          client,
+        );
+      }
+
+      return updatedOrder;
+    };
+
+    const updated = options.tx
+      ? await execute(options.tx)
+      : await this.orderRepository.runInTransaction(execute);
+
     if (!options.tx) {
       await this.invalidateOrderCaches(order.userId, order.id);
     }

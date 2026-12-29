@@ -107,9 +107,53 @@ export const initiateRefundSchema = z
   })
   .strict();
 
+export const listPaymentAuditLogsSchema = z
+  .object({
+    page: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(PAYMENT_CONSTANTS.DEFAULT_PAGE),
+    limit: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(PAYMENT_CONSTANTS.MAX_LIMIT)
+      .default(PAYMENT_CONSTANTS.DEFAULT_LIMIT),
+    entityType: z.enum(["PAYMENT", "REFUND", "WEBHOOK_EVENT"]).optional(),
+    entityId: z
+      .string()
+      .trim()
+      .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.ID_MAX_LENGTH)
+      .optional(),
+    action: z.string().trim().min(1).max(100).optional(),
+    actorId: z
+      .string()
+      .trim()
+      .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.ID_MAX_LENGTH)
+      .optional(),
+    startDate: z
+      .string()
+      .trim()
+      .refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date format.")
+      .transform((v) => new Date(v))
+      .optional(),
+    endDate: z
+      .string()
+      .trim()
+      .refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date format.")
+      .transform((v) => new Date(v))
+      .optional(),
+    sortOrder: z.enum(["asc", "desc"]).default("desc"),
+  })
+  .strict();
+
 export type PaymentParams = z.infer<typeof paymentParamsSchema>;
 export type PaymentOrderParams = z.infer<typeof paymentOrderParamsSchema>;
 export type CreatePaymentInput = z.infer<typeof createPaymentSchema>;
 export type VerifyPaymentInput = z.infer<typeof verifyPaymentSchema>;
 export type ListAdminPaymentsInput = z.infer<typeof listAdminPaymentsSchema>;
 export type InitiateRefundRequestInput = z.infer<typeof initiateRefundSchema>;
+export type ListPaymentAuditLogsInput = z.infer<typeof listPaymentAuditLogsSchema>;

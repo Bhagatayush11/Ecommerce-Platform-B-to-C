@@ -22,6 +22,7 @@ import {
   createOrderSchema,
   listAdminOrdersSchema,
   listMyOrdersSchema,
+  listOrderAuditLogsSchema,
   orderHistoryQuerySchema,
   orderParamsSchema,
   updateOrderStatusSchema,
@@ -92,6 +93,12 @@ export function createAdminOrdersRouter(prisma: PrismaClient) {
     authorize(PERMISSIONS.ORDERS_READ),
     validateQuery(listAdminOrdersSchema),
     controller.listAdminOrders,
+  );
+  router.get(
+    "/audit-logs",
+    authorize(PERMISSIONS.ORDERS_READ),
+    validateQuery(listOrderAuditLogsSchema),
+    controller.listAdminOrderAuditLogs,
   );
   router.get(
     "/:orderId",

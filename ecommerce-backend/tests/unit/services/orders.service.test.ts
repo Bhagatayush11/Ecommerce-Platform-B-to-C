@@ -348,7 +348,21 @@ describe("OrderService", () => {
       }),
       mockTx,
     );
-    expect(orderRepo.createAuditLog).not.toHaveBeenCalled();
+    expect(orderRepo.createAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: "ORDER",
+        entityId: "ord-1",
+        action: "ORDER_CANCELLED",
+        actorId: "user-1",
+        oldValue: { status: "PENDING" },
+        newValue: {
+          status: "CANCELLED",
+          reason: "Changed mind",
+          actorType: "CUSTOMER",
+        },
+      }),
+      mockTx,
+    );
   });
 
   it("does not release inventory when concurrent cancellation loses with 409 conflict", async () => {

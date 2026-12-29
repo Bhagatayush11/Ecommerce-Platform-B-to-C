@@ -221,6 +221,7 @@ describe("PaymentService webhook retry & CREATE transaction status", () => {
         processingStatus: WebhookProcessingStatus.RECEIVED,
       }),
       findByProviderRefs: vi.fn().mockResolvedValueOnce(null),
+      createAuditLog: vi.fn().mockResolvedValue({ id: "audit-1" }),
     };
 
     const service = new PaymentService(
@@ -246,9 +247,74 @@ describe("PaymentService webhook retry & CREATE transaction status", () => {
       processingStatus: WebhookProcessingStatus.RECEIVED,
       errorMessage: null,
     });
+    expect(repo.createAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: "WEBHOOK_EVENT",
+        entityId: "wh-1",
+        action: "WEBHOOK_PROCESSED",
+        actorId: null,
+      }),
+    );
   });
 
   it("uses SUCCESS status for CREATE payment transaction", () => {
     expect(PAYMENT_TRANSACTION_STATUSES.SUCCESS).toBe("SUCCESS");
+  });
+
+  it("returns audit logs from all actor types via listAdminPaymentAuditLogs", async () => {
+    const repo = {
+      findAuditLogs: vi.fn().mockResolvedValueOnce({
+        total: 2,
+        data: [
+          {
+            id: "a-1",
+            entityType: "PAYMENT",
+            entityId: "pmt-1",
+            action: "PAYMENT_CREATED",
+            actorId: "cust-1",
+            oldValue: null,
+            newValue: {
+              actorType: "CUSTOMER",
+              provider: "RAZORPAY",
+              amount: "4700.00",
+            },
+            createdAt: now,
+          },
+          {
+            id: "a-2",
+            entityType: "REFUND",
+            entityId: "ref-1",
+            action: "REFUND_INITIATED",
+            actorId: "admin-1",
+            oldValue: { status: "CAPTURED" },
+            newValue: {
+              actorType: "ADMIN",
+              provider: "RAZORPAY",
+              amount: "500.00",
+            },
+            createdAt: now,
+          },
+        ],
+      }),
+    };
+
+    const service = new PaymentService(
+      repo as unknown as PaymentRepository,
+      new PaymentGatewayFactory({}),
+      {} as unknown as OrderService,
+    );
+
+    const res = await service.listAdminPaymentAuditLogs({
+      page: 1,
+      limit: 20,
+      sortOrder: "desc",
+    });
+
+    expect(res.data).toHaveLength(2);
+    expect(res.data[0]?.actorType).toBe("CUSTOMER");
+    expect(res.data[0]?.actorId).toBe("cust-1");
+    expect(res.data[0]?.provider).toBe("RAZORPAY");
+    expect(res.data[1]?.actorType).toBe("ADMIN");
+    expect(res.data[1]?.actorId).toBe("admin-1");
   });
 });

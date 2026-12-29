@@ -9,6 +9,7 @@ import {
   WebhookProcessingStatus,
 } from "../../../generated/prisma";
 import {
+  AUDIT_ACTIONS,
   CACHE_KEYS,
   CACHE_TTL,
   ORDER_STATUS_ACTOR_TYPES,
@@ -55,6 +56,7 @@ import {
   normalizeCurrency,
 } from "./payment.utils";
 import {
+  PaymentAuditLogListDTO,
   PaymentCheckoutResponseDTO,
   PaymentDetailDTO,
   PaymentListDTO,
@@ -72,6 +74,7 @@ import type {
   CreatePaymentInput,
   InitiateRefundRequestInput,
   ListAdminPaymentsInput,
+  ListPaymentAuditLogsInput,
   VerifyPaymentInput,
 } from "./payments.validation";
 
@@ -242,13 +245,48 @@ export class PaymentService {
     // Ensure provider is configured before inserting the attempt record.
     const gateway = this.gatewayFactory.getGateway(input.provider);
 
-    const payment = await this.paymentRepository.createPayment({
-      orderId: order.id,
+    const priorAttempts = await this.paymentRepository.findByOrder(
+      order.id,
       userId,
-      provider: input.provider as PaymentProvider,
-      amount,
-      currency,
-      idempotencyKey: input.idempotencyKey,
+    );
+    const isRetry = priorAttempts.length > 0;
+
+    const payment = await this.paymentRepository.runInTransaction(async (tx) => {
+      const created = await this.paymentRepository.createPayment(
+        {
+          orderId: order.id,
+          userId,
+          provider: input.provider as PaymentProvider,
+          amount,
+          currency,
+          idempotencyKey: input.idempotencyKey,
+        },
+        tx,
+      );
+
+      await this.paymentRepository.createAuditLog(
+        {
+          entityType: PAYMENT_AUDIT_ENTITY_TYPES.PAYMENT,
+          entityId: created.id,
+          action: isRetry
+            ? PAYMENT_AUDIT_ACTIONS.PAYMENT_RETRY_INITIATED
+            : PAYMENT_AUDIT_ACTIONS.PAYMENT_CREATED,
+          actorId: userId,
+          oldValue: null,
+          newValue: {
+            orderId: order.id,
+            provider: input.provider,
+            amount,
+            currency,
+            status: created.status,
+            isRetry,
+            actorType: PaymentActorType.CUSTOMER,
+          },
+        },
+        tx,
+      );
+
+      return created;
     });
 
     try {
@@ -288,6 +326,24 @@ export class PaymentService {
             tx,
           );
           const providerLabel = PAYMENT_PROVIDER_LABELS[input.provider];
+          await this.paymentRepository.createAuditLog(
+            {
+              entityType: PAYMENT_AUDIT_ENTITY_TYPES.PAYMENT,
+              entityId: payment.id,
+              action: PAYMENT_AUDIT_ACTIONS.PAYMENT_SESSION_CREATED,
+              actorId: null,
+              oldValue: { status: PAYMENT_ATTEMPT_STATUSES.CREATED },
+              newValue: {
+                status: session.status,
+                provider: input.provider,
+                providerLabel,
+                providerOrderId: session.providerOrderId,
+                providerSessionId: session.providerSessionId,
+                actorType: PaymentActorType.PROVIDER,
+              },
+            },
+            tx,
+          );
           return this.changePaymentStatus(
             {
               paymentId: payment.id,
@@ -336,6 +392,24 @@ export class PaymentService {
             },
             tx,
           );
+          await this.paymentRepository.createAuditLog(
+            {
+              entityType: PAYMENT_AUDIT_ENTITY_TYPES.PAYMENT,
+              entityId: payment.id,
+              action: PAYMENT_AUDIT_ACTIONS.PAYMENT_FAILED,
+              actorId: null,
+              oldValue: { status: PAYMENT_ATTEMPT_STATUSES.CREATED },
+              newValue: {
+                status: PAYMENT_ATTEMPT_STATUSES.FAILED,
+                provider: input.provider,
+                providerLabel,
+                failureCode: providerError.code,
+                failureReason: providerError.message,
+                actorType: PaymentActorType.PROVIDER,
+              },
+            },
+            tx,
+          );
           await this.changePaymentStatus(
             {
               paymentId: payment.id,
@@ -349,7 +423,19 @@ export class PaymentService {
             tx,
           );
         })
-        .catch(() => undefined);
+        .catch((auditError: unknown) => {
+          logger.error(
+            {
+              event: "payments.audit.initiation_failure_write_failed",
+              paymentId: payment.id,
+              orderId: order.id,
+              provider: input.provider,
+              errorName:
+                auditError instanceof Error ? auditError.name : "UnknownError",
+            },
+            "Failed to record payment failure state and audit log",
+          );
+        });
 
       logger.error(
         {
@@ -582,6 +668,37 @@ export class PaymentService {
             },
             "Duplicate webhook event ignored",
           );
+          if (existingEvent) {
+            await this.paymentRepository
+              .createAuditLog({
+                entityType: PAYMENT_AUDIT_ENTITY_TYPES.WEBHOOK_EVENT,
+                entityId: existingEvent.id,
+                action: PAYMENT_AUDIT_ACTIONS.WEBHOOK_DUPLICATE_IGNORED,
+                actorId: null,
+                oldValue: null,
+                newValue: {
+                  provider,
+                  providerEventId: event.providerEventId,
+                  eventType: event.eventType,
+                  actorType: PaymentActorType.WEBHOOK,
+                },
+              })
+              .catch((auditError: unknown) => {
+                logger.error(
+                  {
+                    event: "payments.audit.webhook_write_failed",
+                    action: PAYMENT_AUDIT_ACTIONS.WEBHOOK_DUPLICATE_IGNORED,
+                    webhookEventId: existingEvent.id,
+                    provider,
+                    errorName:
+                      auditError instanceof Error
+                        ? auditError.name
+                        : "UnknownError",
+                  },
+                  "Failed to record duplicate webhook audit log",
+                );
+              });
+          }
           return {
             received: true,
             duplicate: true,
@@ -595,6 +712,33 @@ export class PaymentService {
 
     try {
       await this.handleNormalizedWebhookEvent(webhookRecord.id, event);
+      await this.paymentRepository
+        .createAuditLog({
+          entityType: PAYMENT_AUDIT_ENTITY_TYPES.WEBHOOK_EVENT,
+          entityId: webhookRecord.id,
+          action: PAYMENT_AUDIT_ACTIONS.WEBHOOK_PROCESSED,
+          actorId: null,
+          oldValue: null,
+          newValue: {
+            provider,
+            providerEventId: event.providerEventId,
+            eventType: event.eventType,
+            actorType: PaymentActorType.WEBHOOK,
+          },
+        })
+        .catch((auditError: unknown) => {
+          logger.error(
+            {
+              event: "payments.audit.webhook_write_failed",
+              action: PAYMENT_AUDIT_ACTIONS.WEBHOOK_PROCESSED,
+              webhookEventId: webhookRecord.id,
+              provider,
+              errorName:
+                auditError instanceof Error ? auditError.name : "UnknownError",
+            },
+            "Failed to record processed webhook audit log",
+          );
+        });
       return {
         received: true,
         duplicate: false,
@@ -607,6 +751,35 @@ export class PaymentService {
         errorMessage: processingError.message.slice(0, 1000),
         incrementRetry: true,
       });
+      await this.paymentRepository
+        .createAuditLog({
+          entityType: PAYMENT_AUDIT_ENTITY_TYPES.WEBHOOK_EVENT,
+          entityId: webhookRecord.id,
+          action: PAYMENT_AUDIT_ACTIONS.WEBHOOK_FAILED,
+          actorId: null,
+          oldValue: null,
+          newValue: {
+            provider,
+            providerEventId: event.providerEventId,
+            eventType: event.eventType,
+            errorCode: processingError.code,
+            errorMessage: processingError.message,
+            actorType: PaymentActorType.WEBHOOK,
+          },
+        })
+        .catch((auditError: unknown) => {
+          logger.error(
+            {
+              event: "payments.audit.webhook_write_failed",
+              action: PAYMENT_AUDIT_ACTIONS.WEBHOOK_FAILED,
+              webhookEventId: webhookRecord.id,
+              provider,
+              errorName:
+                auditError instanceof Error ? auditError.name : "UnknownError",
+            },
+            "Failed to record failed webhook audit log",
+          );
+        });
       logger.error(
         {
           event: "payments.webhook.failed",
@@ -791,6 +964,45 @@ export class PaymentService {
           tx,
         );
 
+        if (
+          newStatus === PAYMENT_ATTEMPT_STATUSES.AUTHORIZED ||
+          newStatus === PAYMENT_ATTEMPT_STATUSES.CAPTURED ||
+          newStatus === PAYMENT_ATTEMPT_STATUSES.FAILED
+        ) {
+          const providerLabel =
+            PAYMENT_PROVIDER_LABELS[payment.provider as PaymentProviderCode] ??
+            payment.provider;
+          const action = isCapture
+            ? PAYMENT_AUDIT_ACTIONS.PAYMENT_CAPTURED
+            : newStatus === PAYMENT_ATTEMPT_STATUSES.AUTHORIZED
+              ? PAYMENT_AUDIT_ACTIONS.PAYMENT_AUTHORIZED
+              : PAYMENT_AUDIT_ACTIONS.PAYMENT_FAILED;
+          await this.paymentRepository.createAuditLog(
+            {
+              entityType: PAYMENT_AUDIT_ENTITY_TYPES.PAYMENT,
+              entityId: payment.id,
+              action,
+              actorId: params.actorId,
+              oldValue: { status: payment.status },
+              newValue: {
+                status: newStatus,
+                provider: payment.provider,
+                providerLabel,
+                amount: params.amount,
+                currency: params.currency,
+                actorType: params.actorType,
+                ...(params.providerPaymentId
+                  ? { providerPaymentId: params.providerPaymentId }
+                  : {}),
+                ...(params.failureReason
+                  ? { failureReason: params.failureReason }
+                  : {}),
+              },
+            },
+            tx,
+          );
+        }
+
         if (isCapture) {
           const order = await this.paymentRepository.findOrderForPayment(
             payment.orderId,
@@ -823,6 +1035,7 @@ export class PaymentService {
                         : ORDER_STATUS_ACTOR_TYPES.SYSTEM,
                     actorId: null,
                     reason: `Payment captured via ${providerLabel}`,
+                    auditAction: AUDIT_ACTIONS.ORDER_PAYMENT_CONFIRMED,
                   },
                   tx,
                 );
@@ -1019,22 +1232,44 @@ export class PaymentService {
       return toRefundDTO(updatedRefund);
     } catch (error) {
       const providerError = extractProviderError(error);
-      await this.paymentRepository.updateRefund(reserved.refund.id, {
-        status: RefundStatus.FAILED,
-        failureReason: providerError.message,
-      });
-      await this.paymentRepository.createAuditLog({
-        entityType: PAYMENT_AUDIT_ENTITY_TYPES.REFUND,
-        entityId: reserved.refund.id,
-        action: PAYMENT_AUDIT_ACTIONS.REFUND_FAILED,
-        actorId: adminId,
-        oldValue: { status: RefundStatus.PENDING },
-        newValue: {
-          status: RefundStatus.FAILED,
-          failureCode: providerError.code,
-          failureReason: providerError.message,
-          providerStatusCode: providerError.statusCode,
-        },
+      await this.paymentRepository.runInTransaction(async (tx) => {
+        await this.paymentRepository.updateRefund(
+          reserved.refund.id,
+          {
+            status: RefundStatus.FAILED,
+            failureReason: providerError.message,
+          },
+          tx,
+        );
+        await this.paymentRepository.createTransaction(
+          {
+            paymentId,
+            type: PaymentTransactionType.REFUND,
+            amount: reserved.amount,
+            currency: reserved.locked.currency,
+            status: PAYMENT_TRANSACTION_STATUSES.FAILED,
+            failureReason: providerError.message,
+          },
+          tx,
+        );
+        await this.paymentRepository.createAuditLog(
+          {
+            entityType: PAYMENT_AUDIT_ENTITY_TYPES.REFUND,
+            entityId: reserved.refund.id,
+            action: PAYMENT_AUDIT_ACTIONS.REFUND_FAILED,
+            actorId: adminId,
+            oldValue: { status: RefundStatus.PENDING },
+            newValue: {
+              status: RefundStatus.FAILED,
+              provider: reserved.locked.provider,
+              paymentId,
+              failureCode: providerError.code,
+              failureReason: providerError.message,
+              providerStatusCode: providerError.statusCode,
+            },
+          },
+          tx,
+        );
       });
       logger.error(
         {
@@ -1150,7 +1385,43 @@ export class PaymentService {
               : PaymentStatus.PARTIALLY_REFUNDED,
             { tx },
           );
+
+          await this.paymentRepository.createAuditLog(
+            {
+              entityType: PAYMENT_AUDIT_ENTITY_TYPES.REFUND,
+              entityId: updatedRefund.id,
+              action: PAYMENT_AUDIT_ACTIONS.REFUND_SUCCEEDED,
+              actorId: updatedRefund.initiatedBy,
+              oldValue: { paymentStatus: locked.status },
+              newValue: {
+                status: newStatus,
+                paymentStatus: nextPaymentStatus,
+                provider: updatedRefund.provider,
+                amount: updatedRefund.amount.toFixed(2),
+                currency: locked.currency,
+                providerRefundId: updatedRefund.providerRefundId,
+              },
+            },
+            tx,
+          );
         }
+      } else if (newStatus === RefundStatus.FAILED) {
+        await this.paymentRepository.createAuditLog(
+          {
+            entityType: PAYMENT_AUDIT_ENTITY_TYPES.REFUND,
+            entityId: updatedRefund.id,
+            action: PAYMENT_AUDIT_ACTIONS.REFUND_FAILED,
+            actorId: updatedRefund.initiatedBy,
+            oldValue: null,
+            newValue: {
+              status: RefundStatus.FAILED,
+              provider: updatedRefund.provider,
+              paymentId: updatedRefund.paymentId,
+              ...(failureReason ? { failureReason } : {}),
+            },
+          },
+          tx,
+        );
       }
 
       return updatedRefund;
@@ -1250,6 +1521,18 @@ export class PaymentService {
             details.status as RefundStatus,
             details.failureReason ?? null,
           );
+          await this.paymentRepository.createAuditLog({
+            entityType: PAYMENT_AUDIT_ENTITY_TYPES.REFUND,
+            entityId: refund.id,
+            action: PAYMENT_AUDIT_ACTIONS.REFUND_RECONCILED,
+            actorId: null,
+            oldValue: { status: refund.status },
+            newValue: {
+              status: details.status,
+              provider: refund.provider,
+              paymentId: refund.paymentId,
+            },
+          });
           updatedRefunds += 1;
         }
       } catch (error) {
@@ -1374,6 +1657,45 @@ export class PaymentService {
       throw notFoundError(PAYMENT_ERROR_MESSAGES.NOT_FOUND);
     }
     return toPaymentDetailDTO(payment);
+  }
+
+  async listAdminPaymentAuditLogs(
+    filters: ListPaymentAuditLogsInput,
+  ): Promise<PaymentAuditLogListDTO> {
+    const page = filters.page ?? PAYMENT_CONSTANTS.DEFAULT_PAGE;
+    const limit = filters.limit ?? PAYMENT_CONSTANTS.DEFAULT_LIMIT;
+    const result = await this.paymentRepository.findAuditLogs(filters);
+
+    return {
+      data: result.data.map((entry) => {
+        const newObj =
+          entry.newValue &&
+          typeof entry.newValue === "object" &&
+          !Array.isArray(entry.newValue)
+            ? (entry.newValue as Record<string, unknown>)
+            : null;
+        return {
+          id: entry.id,
+          entityType: entry.entityType,
+          entityId: entry.entityId,
+          action: entry.action,
+          actorId: entry.actorId,
+          actorType:
+            typeof newObj?.actorType === "string" ? newObj.actorType : null,
+          provider:
+            typeof newObj?.provider === "string" ? newObj.provider : null,
+          oldValue: entry.oldValue,
+          newValue: entry.newValue,
+          createdAt: entry.createdAt,
+        };
+      }),
+      pagination: {
+        page,
+        limit,
+        total: result.total,
+        totalPages: Math.ceil(result.total / limit),
+      },
+    };
   }
 
   async listRefundsForPayment(paymentId: string): Promise<RefundDTO[]> {

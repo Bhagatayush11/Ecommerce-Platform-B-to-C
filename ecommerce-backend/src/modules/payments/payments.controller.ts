@@ -10,6 +10,7 @@ import type {
   CreatePaymentInput,
   InitiateRefundRequestInput,
   ListAdminPaymentsInput,
+  ListPaymentAuditLogsInput,
   PaymentOrderParams,
   PaymentParams,
   VerifyPaymentInput,
@@ -112,6 +113,21 @@ export class PaymentController {
     try {
       const result = await this.paymentService.listAdminPayments(
         req.query as unknown as ListAdminPaymentsInput,
+      );
+      res.status(HTTP_STATUS.OK).json(result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  listAdminPaymentAuditLogs = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const result = await this.paymentService.listAdminPaymentAuditLogs(
+        req.query as unknown as ListPaymentAuditLogsInput,
       );
       res.status(HTTP_STATUS.OK).json(result);
     } catch (error) {

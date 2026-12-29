@@ -99,6 +99,23 @@ export interface OrderStatusHistoryListDTO {
   pagination: OrderPaginationDTO;
 }
 
+export interface OrderAuditLogDTO {
+  id: string;
+  entityType: string;
+  entityId: string;
+  action: string;
+  actorId: string | null;
+  actorType: string | null;
+  oldValue: unknown;
+  newValue: unknown;
+  createdAt: Date;
+}
+
+export interface OrderAuditLogListDTO {
+  data: OrderAuditLogDTO[];
+  pagination: OrderPaginationDTO;
+}
+
 export function canTransitionOrderStatus(
   from: OrderStatusCode,
   to: OrderStatusCode,

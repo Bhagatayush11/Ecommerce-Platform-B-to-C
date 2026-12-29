@@ -24,6 +24,7 @@ import {
   createPaymentSchema,
   initiateRefundSchema,
   listAdminPaymentsSchema,
+  listPaymentAuditLogsSchema,
   paymentOrderParamsSchema,
   paymentParamsSchema,
   verifyPaymentSchema,
@@ -74,6 +75,14 @@ export function createPaymentsRouter(prisma: PrismaClient) {
     authorizeRole(ROLES.ADMIN),
     authorize(PERMISSIONS.PAYMENTS_REFUND),
     controller.reconcilePayments,
+  );
+  router.get(
+    "/admin/audit-logs",
+    authenticate,
+    authorizeRole(ROLES.ADMIN),
+    authorize(PERMISSIONS.PAYMENTS_READ),
+    validateQuery(listPaymentAuditLogsSchema),
+    controller.listAdminPaymentAuditLogs,
   );
   router.get(
     "/admin/:paymentId",
