@@ -59,6 +59,13 @@ export class ProductRepository {
     });
   }
 
+  findBySku(sku: string): Promise<ProductRecord | null> {
+    return this.prisma.product.findUnique({
+      where: { sku },
+      select: productSelect,
+    });
+  }
+
   findCategoryById(
     id: number,
   ): Promise<

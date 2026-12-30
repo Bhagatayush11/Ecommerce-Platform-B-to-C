@@ -127,6 +127,7 @@ model User {
   cart                  Cart?
   orders                Order[]
   payments              Payment[]
+  bulkImportJobs        BulkImportJob[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -616,4 +617,128 @@ model PaymentAuditLog {
   @@index([actorId, createdAt])
   @@index([action])
   @@map("payment_audit_logs")
+}
+
+enum BulkImportFileType {
+  XLSX
+  XLS
+  XML
+  PDF
+}
+
+enum BulkImportJobStatus {
+  UPLOADED
+  PARSED
+  VALIDATED
+  QUEUED
+  PROCESSING
+  COMPLETED
+  PARTIALLY_COMPLETED
+  FAILED
+}
+
+enum BulkImportRowStatus {
+  PENDING
+  VALID
+  INVALID
+  DUPLICATE
+  IMPORTED
+  UPDATED
+  SKIPPED
+  FAILED
+}
+
+enum BulkImportDuplicatePolicy {
+  SKIP
+  UPDATE
+  REJECT
+}
+
+enum BulkImportConfidence {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model BulkImportJob {
+  id                         String                    @id @default(cuid()) @db.VarChar(30)
+  adminId                    String                    @map("admin_id") @db.VarChar(30)
+  fileName                   String                    @map("file_name") @db.VarChar(255)
+  storedFilePath             String?                   @map("stored_file_path") @db.VarChar(500)
+  fileType                   BulkImportFileType        @map("file_type")
+  fileSizeBytes              Int                       @map("file_size_bytes") @db.UnsignedInt
+  selectedSheet              String?                   @map("selected_sheet") @db.VarChar(150)
+  availableSheets            Json?                     @map("available_sheets")
+  availableColumns           Json?                     @map("available_columns")
+  columnMapping              Json?                     @map("column_mapping")
+  status                     BulkImportJobStatus       @default(UPLOADED)
+  duplicatePolicy            BulkImportDuplicatePolicy @default(SKIP) @map("duplicate_policy")
+  updateInventoryOnDuplicate Boolean                   @default(false) @map("update_inventory_on_duplicate")
+  idempotencyKey             String?                   @unique @map("idempotency_key") @db.VarChar(100)
+  totalRows                  Int                       @default(0) @map("total_rows") @db.UnsignedInt
+  validRows                  Int                       @default(0) @map("valid_rows") @db.UnsignedInt
+  invalidRows                Int                       @default(0) @map("invalid_rows") @db.UnsignedInt
+  duplicateRows              Int                       @default(0) @map("duplicate_rows") @db.UnsignedInt
+  successfulRows             Int                       @default(0) @map("successful_rows") @db.UnsignedInt
+  failedRows                 Int                       @default(0) @map("failed_rows") @db.UnsignedInt
+  skippedRows                Int                       @default(0) @map("skipped_rows") @db.UnsignedInt
+  extractionConfidence       BulkImportConfidence?     @map("extraction_confidence")
+  requiresManualReview       Boolean                   @default(false) @map("requires_manual_review")
+  errorReportRef             String?                   @map("error_report_ref") @db.VarChar(500)
+  errorMessage               String?                   @map("error_message") @db.VarChar(1000)
+  expiresAt                  DateTime?                 @map("expires_at")
+  startedAt                  DateTime?                 @map("started_at")
+  completedAt                DateTime?                 @map("completed_at")
+  createdAt                  DateTime                  @default(now()) @map("created_at")
+  updatedAt                  DateTime                  @updatedAt @map("updated_at")
+
+  admin User            @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  rows  BulkImportRow[]
+
+  @@index([adminId, createdAt])
+  @@index([status, createdAt])
+  @@index([fileType])
+  @@index([expiresAt])
+  @@map("bulk_import_jobs")
+}
+
+model BulkImportRow {
+  id               String              @id @default(cuid()) @db.VarChar(30)
+  jobId            String              @map("job_id") @db.VarChar(30)
+  rowNumber        Int                 @map("row_number") @db.UnsignedInt
+  rawData          Json                @map("raw_data")
+  mappedData       Json?               @map("mapped_data")
+  sku              String?             @db.VarChar(100)
+  status           BulkImportRowStatus @default(PENDING)
+  needsReview      Boolean             @default(false) @map("needs_review")
+  reviewApproved   Boolean             @default(false) @map("review_approved")
+  validationErrors Json?               @map("validation_errors")
+  warnings         Json?
+  productId        String?             @map("product_id") @db.VarChar(30)
+  errorMessage     String?             @map("error_message") @db.VarChar(1000)
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
+
+  job BulkImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, rowNumber])
+  @@index([jobId, status])
+  @@index([jobId, sku])
+  @@map("bulk_import_rows")
+}
+
+model BulkImportAuditLog {
+  id         String   @id @default(cuid()) @db.VarChar(30)
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String   @map("entity_id") @db.VarChar(30)
+  action     String   @db.VarChar(100)
+  actorId    String?  @map("actor_id") @db.VarChar(30)
+  oldValue   Json?    @map("old_value")
+  newValue   Json?    @map("new_value")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action])
+  @@map("bulk_import_audit_logs")
 }

@@ -106,6 +106,16 @@ export const SHIPPING_SUCCESS_MESSAGES = {
   STATUS_UPDATED: "Shipping status updated successfully.",
 } as const;
 
+export const BULK_IMPORT_SUCCESS_MESSAGES = {
+  UPLOADED: "Import file uploaded and parsed successfully.",
+  VALIDATED: "Import rows validated successfully.",
+  CONFIRMED: "Bulk import confirmed and queued for processing.",
+  JOB_RETRIEVED: "Bulk import job retrieved successfully.",
+  PREVIEW_RETRIEVED: "Bulk import preview retrieved successfully.",
+  RESULTS_RETRIEVED: "Bulk import results retrieved successfully.",
+  HISTORY_RETRIEVED: "Bulk import history retrieved successfully.",
+} as const;
+
 export const ADMIN_SUCCESS_MESSAGES = {
   OPERATION_COMPLETED: "Administrative operation completed successfully.",
 } as const;

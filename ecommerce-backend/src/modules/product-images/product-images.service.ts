@@ -315,7 +315,10 @@ export class ProductImageService {
       pending.image.publicId,
       imageId,
     );
-    if (otherReferences === 0) {
+    if (
+      otherReferences === 0 &&
+      !pending.image.publicId.startsWith("external:")
+    ) {
       try {
         await deleteProductImage(pending.image.publicId);
       } catch (error) {

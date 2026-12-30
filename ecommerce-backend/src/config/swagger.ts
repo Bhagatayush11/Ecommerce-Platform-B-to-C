@@ -196,8 +196,150 @@ export const swaggerDocument: OpenAPIV3.Document = {
     { name: "Inventory", description: "ADMIN-only stock management, low-stock monitoring, and immutable transaction history." },
     { name: "Cart", description: "Customer shopping cart management scoped to the authenticated USER." },
     { name: "Orders", description: "Customer checkout/order lifecycle and ADMIN order management." },
+    { name: "Bulk Product Import", description: "ADMIN-only bulk product import via Excel (.xlsx/.xls), XML, and PDF." },
   ],
   paths: {
+    "/admin/bulk-import/upload": {
+      post: {
+        tags: ["Bulk Product Import"],
+        operationId: "uploadBulkImportFile",
+        summary: "Upload a product import file",
+        description: "Uploads and parses an Excel (.xlsx/.xls), XML, or PDF file containing product records. ADMIN-only with products:create permission. Rate-limited.",
+        security: bearerSecurity,
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["file"],
+                properties: {
+                  file: { type: "string", format: "binary" },
+                  sheetName: { type: "string", description: "Optional Excel worksheet name." },
+                  recordElement: { type: "string", description: "Optional XML element name for records." },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "File uploaded and parsed.", content: { "application/json": { schema: { type: "object", properties: { message: { type: "string" }, data: ref("BulkImportJob") } } } } },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+          "429": { description: "Too many upload requests.", content: { "application/json": { schema: ref("ApiError") } } },
+        },
+      },
+    },
+    "/admin/bulk-import/history": {
+      get: {
+        tags: ["Bulk Product Import"],
+        operationId: "listBulkImportHistory",
+        summary: "List bulk import job history",
+        security: bearerSecurity,
+        parameters: [
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["UPLOADED", "PARSED", "VALIDATED", "QUEUED", "PROCESSING", "COMPLETED", "PARTIALLY_COMPLETED", "FAILED"] } },
+          { name: "fileType", in: "query", schema: { type: "string", enum: ["XLSX", "XLS", "XML", "PDF"] } },
+        ],
+        responses: {
+          "200": { description: "Paginated import job history.", content: { "application/json": { schema: ref("BulkImportJob") } } },
+          "401": responseRef("Unauthorized"),
+          "403": responseRef("Forbidden"),
+        },
+      },
+    },
+    "/admin/bulk-import/{jobId}": {
+      get: {
+        tags: ["Bulk Product Import"],
+        operationId: "getBulkImportJob",
+        summary: "Get bulk import job status",
+        security: bearerSecurity,
+        parameters: [{ name: "jobId", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Import job details.", content: { "application/json": { schema: { type: "object", properties: { message: { type: "string" }, data: ref("BulkImportJob") } } } } },
+          "404": responseRef("NotFound"),
+        },
+      },
+    },
+    "/admin/bulk-import/{jobId}/preview": {
+      get: {
+        tags: ["Bulk Product Import"],
+        operationId: "previewBulkImportRows",
+        summary: "Preview parsed/validated import rows",
+        security: bearerSecurity,
+        parameters: [
+          { name: "jobId", in: "path", required: true, schema: { type: "string" } },
+          { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", default: 25 } },
+          { name: "status", in: "query", schema: { type: "string" } },
+          { name: "needsReview", in: "query", schema: { type: "boolean" } },
+          { name: "search", in: "query", schema: { type: "string" } },
+        ],
+        responses: {
+          "200": { description: "Paginated preview rows." },
+          "404": responseRef("NotFound"),
+        },
+      },
+    },
+    "/admin/bulk-import/{jobId}/validate": {
+      post: {
+        tags: ["Bulk Product Import"],
+        operationId: "validateBulkImportJob",
+        summary: "Validate mapped rows and apply corrections",
+        security: bearerSecurity,
+        parameters: [{ name: "jobId", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: ref("ValidateBulkImportRequest") } },
+        },
+        responses: {
+          "200": { description: "Validation completed.", content: { "application/json": { schema: { type: "object", properties: { message: { type: "string" }, data: ref("BulkImportJob") } } } } },
+          "400": responseRef("BadRequest"),
+          "409": responseRef("Conflict"),
+        },
+      },
+    },
+    "/admin/bulk-import/{jobId}/confirm": {
+      post: {
+        tags: ["Bulk Product Import"],
+        operationId: "confirmBulkImportJob",
+        summary: "Confirm and queue bulk import job",
+        security: bearerSecurity,
+        parameters: [
+          { name: "jobId", in: "path", required: true, schema: { type: "string" } },
+          { name: "Idempotency-Key", in: "header", required: false, schema: { type: "string", maxLength: 100 } },
+        ],
+        requestBody: {
+          required: false,
+          content: { "application/json": { schema: ref("ConfirmBulkImportRequest") } },
+        },
+        responses: {
+          "202": { description: "Import queued for batched background processing." },
+          "400": responseRef("BadRequest"),
+          "409": responseRef("Conflict"),
+        },
+      },
+    },
+    "/admin/bulk-import/{jobId}/results": {
+      get: {
+        tags: ["Bulk Product Import"],
+        operationId: "getBulkImportResults",
+        summary: "Get bulk import execution results",
+        security: bearerSecurity,
+        parameters: [
+          { name: "jobId", in: "path", required: true, schema: { type: "string" } },
+          { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", default: 25 } },
+          { name: "status", in: "query", schema: { type: "string" } },
+        ],
+        responses: {
+          "200": { description: "Paginated row-level import results." },
+          "404": responseRef("NotFound"),
+        },
+      },
+    },
     "/products": {
       get: {
         tags: ["Products"],
@@ -3047,6 +3189,68 @@ export const swaggerDocument: OpenAPIV3.Document = {
           amount: { type: "string", example: "100.00" },
           reason: { type: "string", maxLength: PAYMENT_CONSTANTS.REASON_MAX_LENGTH },
           idempotencyKey: { type: "string", maxLength: PAYMENT_CONSTANTS.IDEMPOTENCY_KEY_MAX_LENGTH },
+        },
+      },
+      BulkImportJob: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          adminId: { type: "string" },
+          fileName: { type: "string" },
+          fileType: { type: "string", enum: ["XLSX", "XLS", "XML", "PDF"] },
+          fileSizeBytes: { type: "integer" },
+          selectedSheet: { type: "string", nullable: true },
+          availableSheets: { type: "array", items: { type: "string" }, nullable: true },
+          availableColumns: { type: "array", items: { type: "string" } },
+          columnMapping: { type: "object", additionalProperties: { type: "string" }, nullable: true },
+          status: { type: "string", enum: ["UPLOADED", "PARSED", "VALIDATED", "QUEUED", "PROCESSING", "COMPLETED", "PARTIALLY_COMPLETED", "FAILED"] },
+          duplicatePolicy: { type: "string", enum: ["SKIP", "UPDATE", "REJECT"] },
+          updateInventoryOnDuplicate: { type: "boolean" },
+          totalRows: { type: "integer" },
+          validRows: { type: "integer" },
+          invalidRows: { type: "integer" },
+          duplicateRows: { type: "integer" },
+          successfulRows: { type: "integer" },
+          failedRows: { type: "integer" },
+          skippedRows: { type: "integer" },
+          extractionConfidence: { type: "string", enum: ["HIGH", "MEDIUM", "LOW"], nullable: true },
+          requiresManualReview: { type: "boolean" },
+          errorMessage: { type: "string", nullable: true },
+          startedAt: { type: "string", format: "date-time", nullable: true },
+          completedAt: { type: "string", format: "date-time", nullable: true },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      ValidateBulkImportRequest: {
+        type: "object",
+        properties: {
+          columnMapping: { type: "object", additionalProperties: { type: "string" } },
+          selectedSheet: { type: "string" },
+          duplicatePolicy: { type: "string", enum: ["SKIP", "UPDATE", "REJECT"], default: "SKIP" },
+          updateInventoryOnDuplicate: { type: "boolean", default: false },
+          approveAllManualReview: { type: "boolean" },
+          corrections: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["rowNumber", "data"],
+              properties: {
+                rowNumber: { type: "integer" },
+                data: { type: "object" },
+                reviewApproved: { type: "boolean" },
+              },
+            },
+          },
+        },
+      },
+      ConfirmBulkImportRequest: {
+        type: "object",
+        properties: {
+          duplicatePolicy: { type: "string", enum: ["SKIP", "UPDATE", "REJECT"] },
+          updateInventoryOnDuplicate: { type: "boolean" },
+          idempotencyKey: { type: "string" },
+          skipUnreviewedRows: { type: "boolean" },
         },
       },
     },

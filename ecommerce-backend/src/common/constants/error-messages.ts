@@ -191,6 +191,27 @@ export const ROUTE_ERROR_MESSAGES = {
   NOT_FOUND: "Route not found.",
 } as const;
 
+export const BULK_IMPORT_ERROR_MESSAGES = {
+  JOB_NOT_FOUND: "Bulk import job not found.",
+  FILE_REQUIRED: "Please upload a supported file (.xlsx, .xls, .xml, or .pdf).",
+  INVALID_FILE_TYPE: "Unsupported file type. Allowed formats: .xlsx, .xls, .xml, and .pdf.",
+  INVALID_FILE_SIGNATURE: "The uploaded file content does not match its declared format.",
+  FILE_TOO_LARGE: "Uploaded file exceeds the maximum allowed size.",
+  INVALID_EXCEL: "The Excel file could not be parsed. Please verify it is a valid workbook.",
+  SHEET_NOT_FOUND: "The selected worksheet was not found in the workbook.",
+  INVALID_XML: "The XML file is malformed and could not be parsed.",
+  XML_XXE_DETECTED: "XML external entities, DTDs, or entity expansions are not allowed.",
+  INVALID_PDF: "The PDF file could not be parsed.",
+  PDF_SCANNED_OCR_UNAVAILABLE: "This PDF appears to be scanned or contains no selectable text. OCR service is not configured.",
+  ROW_LIMIT_EXCEEDED: "The uploaded file exceeds the maximum allowed number of rows.",
+  JOB_NOT_READY_FOR_CONFIRM: "Validate the import job before confirming.",
+  JOB_ALREADY_PROCESSING: "This import job is already processing or completed.",
+  MANUAL_REVIEW_REQUIRED: "One or more uncertain PDF rows require manual review before importing.",
+  RATE_LIMIT_EXCEEDED: "Too many import upload requests. Please try again later.",
+  NO_ROWS_FOUND: "No product records were found in the uploaded file.",
+  IDEMPOTENCY_CONFLICT: "An import job with this idempotency key already exists.",
+} as const;
+
 export const SERVER_ERROR_MESSAGES = {
   INTERNAL_ERROR: "Internal server error.",
 } as const;

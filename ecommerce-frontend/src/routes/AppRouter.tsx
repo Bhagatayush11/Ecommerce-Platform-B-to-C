@@ -114,6 +114,11 @@ const ProductManagementPage = lazy(() =>
     default: module.ProductManagementPage,
   })),
 );
+const BulkProductImportPage = lazy(() =>
+  import("../pages/dashboard/BulkProductImportPage").then((module) => ({
+    default: module.BulkProductImportPage,
+  })),
+);
 const CategoryManagementPage = lazy(() =>
   import("../pages/dashboard/CategoryManagementPage").then((module) => ({
     default: module.CategoryManagementPage,
@@ -355,6 +360,24 @@ export function AppRouter() {
                   </Suspense>
                 }
                 path="products"
+              />
+            </Route>
+            <Route
+              element={
+                <RequireAdmin
+                  requiredPermissions={[ADMIN_PERMISSIONS.PRODUCTS_CREATE]}
+                />
+              }
+            >
+              <Route
+                element={
+                  <Suspense
+                    fallback={<LoadingState label="Loading bulk product import" />}
+                  >
+                    <BulkProductImportPage />
+                  </Suspense>
+                }
+                path="products/import"
               />
             </Route>
             <Route

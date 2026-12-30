@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Package,
   Tags,
+  Upload,
   Users,
 } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
@@ -23,9 +24,16 @@ const navigation = [
   {
     label: "Products",
     to: "/dashboard/products",
-    end: false,
+    end: true,
     permission: ADMIN_PERMISSIONS.PRODUCTS_READ,
     icon: Package,
+  },
+  {
+    label: "Bulk Import",
+    to: "/dashboard/products/import",
+    end: false,
+    permission: ADMIN_PERMISSIONS.PRODUCTS_CREATE,
+    icon: Upload,
   },
   {
     label: "Categories",
