@@ -16,10 +16,19 @@ export interface InventoryAdminSummaryDTO {
   email: string;
 }
 
+export interface InventoryVariantSummaryDTO {
+  id: string;
+  sku: string;
+  label: string;
+  status: string;
+}
+
 export interface InventoryResponseDTO {
   id: string;
   productId: string;
+  variantId: string | null;
   product: InventoryProductSummaryDTO;
+  variant: InventoryVariantSummaryDTO | null;
   totalStock: number;
   reservedStock: number;
   availableStock: number;
@@ -32,7 +41,9 @@ export interface InventoryResponseDTO {
 export interface InventoryTransactionResponseDTO {
   id: string;
   productId: string;
+  variantId: string | null;
   product?: Pick<InventoryProductSummaryDTO, "id" | "name" | "sku">;
+  variant?: Pick<InventoryVariantSummaryDTO, "id" | "sku"> | null;
   type: InventoryTransactionType;
   quantity: number;
   previousStock: number;
@@ -98,6 +109,7 @@ export function computeStockStatus(
 export interface InventoryRecordWithProduct {
   id: string;
   productId: string;
+  variantId: string | null;
   totalStock: number;
   reservedStock: number;
   availableStock: number;
@@ -105,11 +117,22 @@ export interface InventoryRecordWithProduct {
   createdAt: Date;
   updatedAt: Date;
   product: InventoryProductSummaryDTO;
+  variant?: {
+    id: string;
+    sku: string;
+    status: string;
+    attributes?: Array<{
+      attributeValue: {
+        value: string;
+      };
+    }>;
+  } | null;
 }
 
 export interface InventoryTransactionRecord {
   id: string;
   productId: string;
+  variantId: string | null;
   type: InventoryTransactionType;
   quantity: number;
   previousStock: number;
@@ -118,16 +141,31 @@ export interface InventoryTransactionRecord {
   adminId: string | null;
   createdAt: Date;
   product?: Pick<InventoryProductSummaryDTO, "id" | "name" | "sku">;
+  variant?: { id: string; sku: string } | null;
   admin: InventoryAdminSummaryDTO | null;
 }
 
 export function toInventoryResponseDTO(
   record: InventoryRecordWithProduct,
 ): InventoryResponseDTO {
+  const variant: InventoryVariantSummaryDTO | null = record.variant
+    ? {
+        id: record.variant.id,
+        sku: record.variant.sku,
+        label:
+          record.variant.attributes
+            ?.map((a) => a.attributeValue.value)
+            .join(" / ") || record.variant.sku,
+        status: record.variant.status,
+      }
+    : null;
+
   return {
     id: record.id,
     productId: record.productId,
+    variantId: record.variantId ?? null,
     product: record.product,
+    variant,
     totalStock: record.totalStock,
     reservedStock: record.reservedStock,
     availableStock: record.availableStock,
@@ -147,7 +185,9 @@ export function toInventoryTransactionResponseDTO(
   return {
     id: record.id,
     productId: record.productId,
+    variantId: record.variantId ?? null,
     ...(record.product ? { product: record.product } : {}),
+    ...(record.variant !== undefined ? { variant: record.variant } : {}),
     type: record.type,
     quantity: record.quantity,
     previousStock: record.previousStock,

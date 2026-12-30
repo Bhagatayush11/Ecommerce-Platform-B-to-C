@@ -283,24 +283,141 @@ export class InventoryService {
     }
   }
 
+  async getByVariantId(variantId: string): Promise<InventoryDetailResponseDTO> {
+    const cacheKey = CACHE_KEYS.inventory.variantDetail(variantId);
+    const cached = await getCacheJson<InventoryDetailResponseDTO>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const result = await this.inventoryRepository.findByVariantId(
+      variantId,
+      APP_CONSTANTS.INVENTORY_RECENT_TRANSACTIONS_LIMIT,
+    );
+    if (!result) {
+      throw notFoundError(INVENTORY_ERROR_MESSAGES.NOT_FOUND);
+    }
+
+    const response = toInventoryDetailResponseDTO(
+      result.inventory,
+      result.recentTransactions,
+    );
+    await setCacheJson(cacheKey, response, CACHE_TTL.INVENTORY);
+    return response;
+  }
+
+  async getVariantHistory(
+    variantId: string,
+    filters: ProductHistoryQueryInput,
+  ): Promise<InventoryTransactionListDTO> {
+    const variant = await this.inventoryRepository.findVariantById(variantId);
+    if (!variant) {
+      throw notFoundError(INVENTORY_ERROR_MESSAGES.NOT_FOUND);
+    }
+    return this.getHistory({ ...filters, variantId });
+  }
+
+  async addVariantStock(
+    variantId: string,
+    input: AddStockInput,
+    adminId: string,
+  ): Promise<InventoryResponseDTO> {
+    const variant = await this.inventoryRepository.findVariantById(variantId);
+    if (!variant) {
+      throw notFoundError(INVENTORY_ERROR_MESSAGES.NOT_FOUND);
+    }
+
+    try {
+      const result = await this.inventoryRepository.addStock({
+        productId: variant.productId,
+        variantId,
+        quantity: input.quantity,
+        reason: input.reason,
+        adminId,
+        lowStockThreshold: input.lowStockThreshold,
+      });
+      await this.invalidateInventoryCaches(variant.productId, variantId);
+      return toInventoryResponseDTO(result.inventory);
+    } catch (error) {
+      this.logFailure("inventory.variant.stock.add_failed", variant.productId, adminId, error);
+      throw this.mapDomainError(error);
+    }
+  }
+
+  async removeVariantStock(
+    variantId: string,
+    input: RemoveStockInput,
+    adminId: string,
+  ): Promise<InventoryResponseDTO> {
+    const variant = await this.inventoryRepository.findVariantById(variantId);
+    if (!variant) {
+      throw notFoundError(INVENTORY_ERROR_MESSAGES.NOT_FOUND);
+    }
+
+    try {
+      const result = await this.inventoryRepository.removeStock({
+        productId: variant.productId,
+        variantId,
+        quantity: input.quantity,
+        reason: input.reason,
+        adminId,
+      });
+      await this.invalidateInventoryCaches(variant.productId, variantId);
+      return toInventoryResponseDTO(result.inventory);
+    } catch (error) {
+      this.logFailure("inventory.variant.stock.remove_failed", variant.productId, adminId, error);
+      throw this.mapDomainError(error);
+    }
+  }
+
+  async adjustVariantStock(
+    variantId: string,
+    input: AdjustStockInput,
+    adminId: string,
+  ): Promise<InventoryResponseDTO> {
+    const variant = await this.inventoryRepository.findVariantById(variantId);
+    if (!variant) {
+      throw notFoundError(INVENTORY_ERROR_MESSAGES.NOT_FOUND);
+    }
+
+    try {
+      const result = await this.inventoryRepository.adjustStock({
+        productId: variant.productId,
+        variantId,
+        adjustment: input.adjustment,
+        reason: input.reason,
+        adminId,
+        lowStockThreshold: input.lowStockThreshold,
+      });
+      await this.invalidateInventoryCaches(variant.productId, variantId);
+      return toInventoryResponseDTO(result.inventory);
+    } catch (error) {
+      this.logFailure("inventory.variant.stock.adjust_failed", variant.productId, adminId, error);
+      throw this.mapDomainError(error);
+    }
+  }
+
   async reserveStock(
     productId: string,
     quantity: number,
     orderId: string,
+    variantId?: string | null,
   ): Promise<InventoryResponseDTO> {
     this.assertPositiveInteger(quantity);
 
     try {
       const result = await this.inventoryRepository.reserveStock({
         productId,
+        variantId: variantId ?? null,
         quantity,
         orderId,
       });
-      await this.invalidateInventoryCaches(productId);
+      await this.invalidateInventoryCaches(productId, variantId);
       logger.info(
         {
           event: "inventory.stock.reserved",
           productId,
+          variantId: variantId ?? null,
           orderId,
           transactionType: InventoryTransactionType.STOCK_RESERVED,
           quantity: -quantity,
@@ -325,20 +442,23 @@ export class InventoryService {
     productId: string,
     quantity: number,
     orderId: string,
+    variantId?: string | null,
   ): Promise<InventoryResponseDTO> {
     this.assertPositiveInteger(quantity);
 
     try {
       const result = await this.inventoryRepository.releaseReservedStock({
         productId,
+        variantId: variantId ?? null,
         quantity,
         orderId,
       });
-      await this.invalidateInventoryCaches(productId);
+      await this.invalidateInventoryCaches(productId, variantId);
       logger.info(
         {
           event: "inventory.stock.released",
           productId,
+          variantId: variantId ?? null,
           orderId,
           transactionType: InventoryTransactionType.STOCK_RELEASED,
           quantity,
@@ -363,20 +483,23 @@ export class InventoryService {
     productId: string,
     quantity: number,
     orderId: string,
+    variantId?: string | null,
   ): Promise<InventoryResponseDTO> {
     this.assertPositiveInteger(quantity);
 
     try {
       const result = await this.inventoryRepository.confirmStockSale({
         productId,
+        variantId: variantId ?? null,
         quantity,
         orderId,
       });
-      await this.invalidateInventoryCaches(productId);
+      await this.invalidateInventoryCaches(productId, variantId);
       logger.info(
         {
           event: "inventory.stock.sold",
           productId,
+          variantId: variantId ?? null,
           orderId,
           transactionType: InventoryTransactionType.STOCK_SOLD,
           quantity: -quantity,
@@ -410,8 +533,17 @@ export class InventoryService {
     }
   }
 
-  private async invalidateInventoryCaches(productId: string): Promise<void> {
-    await invalidateCacheKeys(CACHE_KEYS.inventory.detail(productId));
+  private async invalidateInventoryCaches(
+    productId: string,
+    variantId?: string | null,
+  ): Promise<void> {
+    const keys = [
+      CACHE_KEYS.inventory.detail(productId),
+      CACHE_KEYS.variants.productList(productId),
+      CACHE_KEYS.products.detail(productId),
+      ...(variantId ? [CACHE_KEYS.inventory.variantDetail(variantId)] : []),
+    ];
+    await invalidateCacheKeys(...keys);
     await invalidateCachePattern(CACHE_KEYS.inventory.listPattern);
     await invalidateCachePattern(CACHE_KEYS.inventory.lowStockPattern);
   }

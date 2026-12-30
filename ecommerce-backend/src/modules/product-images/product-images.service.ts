@@ -198,7 +198,15 @@ export class ProductImageService {
       throw notFoundError(PRODUCT_IMAGE_ERROR_MESSAGES.IMAGE_NOT_FOUND);
     }
     const product = await this.getProductContext(existing.productId, true);
-    const updated = await this.images.updateImage(imageId, data);
+    let updated: ProductImageRecord | null;
+    try {
+      updated = await this.images.updateImage(imageId, data);
+    } catch (error) {
+      if (error instanceof ProductImageOwnershipError) {
+        throw badRequest(PRODUCT_IMAGE_ERROR_MESSAGES.INVALID_IMAGE_OWNERSHIP);
+      }
+      throw error;
+    }
     if (!updated) {
       throw notFoundError(PRODUCT_IMAGE_ERROR_MESSAGES.IMAGE_NOT_FOUND);
     }
@@ -436,12 +444,13 @@ export class ProductImageService {
   ): Promise<void> {
     await invalidateCacheKeys(
       CACHE_KEYS.productImages.list(productId),
+      CACHE_KEYS.variants.productList(productId),
       CACHE_KEYS.products.detail(productId),
       CACHE_KEYS.products.slug(productSlug),
       ...imageIds.map((id) => CACHE_KEYS.productImages.detail(id)),
     );
-    await invalidateCachePattern("products:v2:list:*");
-    await invalidateCachePattern("products:v2:featured:*");
+    await invalidateCachePattern("products:v3:list:*");
+    await invalidateCachePattern("products:v3:featured:*");
   }
 
   private async cleanupUploadedAssets(

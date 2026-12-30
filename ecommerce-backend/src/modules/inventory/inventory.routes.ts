@@ -17,6 +17,7 @@ import {
   addStockSchema,
   adjustStockSchema,
   inventoryProductParamsSchema,
+  inventoryVariantParamsSchema,
   listInventorySchema,
   listInventoryTransactionsSchema,
   lowStockInventorySchema,
@@ -31,6 +32,7 @@ export function createInventoryRouter(prisma: PrismaClient) {
   const router = Router();
 
   const validateProductParams = validateParams(inventoryProductParamsSchema);
+  const validateVariantParams = validateParams(inventoryVariantParamsSchema);
 
   router.use(
     createAuthenticateMiddleware((userId) =>
@@ -56,6 +58,40 @@ export function createInventoryRouter(prisma: PrismaClient) {
     authorize(PERMISSIONS.INVENTORY_HISTORY_READ),
     validateQuery(listInventoryTransactionsSchema),
     controller.listTransactions,
+  );
+  router.get(
+    "/variants/:variantId",
+    authorize(PERMISSIONS.INVENTORY_READ),
+    validateVariantParams,
+    controller.getByVariantId,
+  );
+  router.get(
+    "/variants/:variantId/history",
+    authorize(PERMISSIONS.INVENTORY_HISTORY_READ),
+    validateVariantParams,
+    validateQuery(productHistoryQuerySchema),
+    controller.getVariantHistory,
+  );
+  router.post(
+    "/variants/:variantId/add-stock",
+    authorize(PERMISSIONS.INVENTORY_UPDATE),
+    validateVariantParams,
+    validateBody(addStockSchema),
+    controller.addVariantStock,
+  );
+  router.post(
+    "/variants/:variantId/remove-stock",
+    authorize(PERMISSIONS.INVENTORY_UPDATE),
+    validateVariantParams,
+    validateBody(removeStockSchema),
+    controller.removeVariantStock,
+  );
+  router.post(
+    "/variants/:variantId/adjust-stock",
+    authorize(PERMISSIONS.INVENTORY_ADJUST),
+    validateVariantParams,
+    validateBody(adjustStockSchema),
+    controller.adjustVariantStock,
   );
   router.get(
     "/:productId",

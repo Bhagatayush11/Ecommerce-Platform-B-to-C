@@ -3,6 +3,7 @@ import {
   Archive,
   Image as ImageIcon,
   Images,
+  Layers,
   Pencil,
   Plus,
   Search,
@@ -16,6 +17,7 @@ import { LoadingState } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
 import { Toast } from "../../components/common/Toast";
 import { ProductImageManager } from "../../components/products/ProductImageManager";
+import { VariantManager } from "../../components/products/VariantManager";
 import { ADMIN_PERMISSIONS } from "../../constants/admin.constants";
 import { categoryService } from "../../services/category.service";
 import { productService } from "../../services/product.service";
@@ -66,6 +68,9 @@ export function ProductManagementPage() {
   const [productToArchive, setProductToArchive] =
     useState<ProductListItem | null>(null);
   const [imageProduct, setImageProduct] = useState<ProductListItem | null>(
+    null,
+  );
+  const [variantProduct, setVariantProduct] = useState<ProductListItem | null>(
     null,
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -304,6 +309,14 @@ export function ProductManagementPage() {
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
                         <button
+                          aria-label={`Manage variants for ${product.name}`}
+                          className="flex size-10 items-center justify-center rounded-full text-slate-600 transition hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                          onClick={() => setVariantProduct(product)}
+                          type="button"
+                        >
+                          <Layers aria-hidden="true" className="size-4" />
+                        </button>
+                        <button
                           aria-label={`Manage images for ${product.name}`}
                           className="flex size-10 items-center justify-center rounded-full text-slate-600 transition hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                           onClick={() => setImageProduct(product)}
@@ -455,6 +468,13 @@ export function ProductManagementPage() {
         key={imageProduct?.id ?? "no-product-image-manager"}
         onClose={() => setImageProduct(null)}
         product={imageProduct}
+      />
+      <VariantManager
+        canDelete={canArchive}
+        canUpdate={canUpdate}
+        key={variantProduct?.id ?? "no-variant-manager"}
+        onClose={() => setVariantProduct(null)}
+        product={variantProduct}
       />
     </div>
   );

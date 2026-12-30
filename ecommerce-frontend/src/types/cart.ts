@@ -4,12 +4,23 @@ export type CartItemAvailabilityStatus =
   | "INSUFFICIENT_STOCK"
   | "UNAVAILABLE";
 
+export interface CartVariantAttribute {
+  attributeId: string;
+  attributeName: string;
+  valueId: string;
+  value: string;
+  colorHex: string | null;
+}
+
 export interface CartItem {
   id: string;
   productId: string;
+  variantId?: string | null;
   productName: string;
   slug: string;
   sku: string;
+  variantLabel?: string | null;
+  variantAttributes?: CartVariantAttribute[];
   imageUrl: string | null;
   unitPrice: string;
   quantity: number;
@@ -38,6 +49,7 @@ export interface CartClearResponse {
 
 export interface AddCartItemInput {
   productId: string;
+  variantId?: string;
   quantity: number;
 }
 
@@ -78,9 +90,11 @@ export interface OrderAddressSnapshot {
 export interface OrderItem {
   id: string;
   productId: string;
+  variantId?: string | null;
   productName: string;
   productImage: string | null;
   sku: string | null;
+  variantAttributes?: CartVariantAttribute[] | null;
   unitPrice: string;
   quantity: number;
   subtotal: string;

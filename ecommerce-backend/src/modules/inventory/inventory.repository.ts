@@ -62,6 +62,7 @@ interface LockedInventoryRow {
 const inventoryWithProductSelect = {
   id: true,
   productId: true,
+  variantId: true,
   totalStock: true,
   reservedStock: true,
   availableStock: true,
@@ -76,11 +77,29 @@ const inventoryWithProductSelect = {
       status: true,
     },
   },
+  variant: {
+    select: {
+      id: true,
+      sku: true,
+      status: true,
+      attributes: {
+        orderBy: [{ attribute: { name: "asc" } }],
+        select: {
+          attributeValue: {
+            select: {
+              value: true,
+            },
+          },
+        },
+      },
+    },
+  },
 } satisfies Prisma.InventorySelect;
 
 const transactionSelect = {
   id: true,
   productId: true,
+  variantId: true,
   type: true,
   quantity: true,
   previousStock: true,
@@ -92,6 +111,12 @@ const transactionSelect = {
     select: {
       id: true,
       name: true,
+      sku: true,
+    },
+  },
+  variant: {
+    select: {
+      id: true,
       sku: true,
     },
   },
@@ -122,6 +147,20 @@ export class InventoryRepository {
     });
   }
 
+  findVariantById(
+    variantId: string,
+  ): Promise<{ id: string; productId: string; sku: string; status: string } | null> {
+    return this.prisma.productVariant.findUnique({
+      where: { id: variantId },
+      select: {
+        id: true,
+        productId: true,
+        sku: true,
+        status: true,
+      },
+    });
+  }
+
   async findByProductId(
     productId: string,
     recentLimit = APP_CONSTANTS.INVENTORY_RECENT_TRANSACTIONS_LIMIT,
@@ -130,12 +169,39 @@ export class InventoryRepository {
     recentTransactions: InventoryTransactionRecord[];
   } | null> {
     const [inventory, recentTransactions] = await this.prisma.$transaction([
-      this.prisma.inventory.findUnique({
-        where: { productId },
+      this.prisma.inventory.findFirst({
+        where: { productId, variantId: null },
         select: inventoryWithProductSelect,
       }),
       this.prisma.inventoryTransaction.findMany({
-        where: { productId },
+        where: { productId, variantId: null },
+        orderBy: { createdAt: "desc" },
+        take: recentLimit,
+        select: transactionSelect,
+      }),
+    ]);
+
+    if (!inventory) {
+      return null;
+    }
+
+    return { inventory, recentTransactions };
+  }
+
+  async findByVariantId(
+    variantId: string,
+    recentLimit = APP_CONSTANTS.INVENTORY_RECENT_TRANSACTIONS_LIMIT,
+  ): Promise<{
+    inventory: InventoryRecordWithProduct;
+    recentTransactions: InventoryTransactionRecord[];
+  } | null> {
+    const [inventory, recentTransactions] = await this.prisma.$transaction([
+      this.prisma.inventory.findUnique({
+        where: { variantId },
+        select: inventoryWithProductSelect,
+      }),
+      this.prisma.inventoryTransaction.findMany({
+        where: { variantId },
         orderBy: { createdAt: "desc" },
         take: recentLimit,
         select: transactionSelect,
@@ -285,6 +351,7 @@ export class InventoryRepository {
     const data: InventoryRecordWithProduct[] = rows.map((row) => ({
       id: row.id,
       productId: row.productId,
+      variantId: null,
       totalStock: Number(row.totalStock),
       reservedStock: Number(row.reservedStock),
       availableStock: Number(row.availableStock),
@@ -297,6 +364,7 @@ export class InventoryRepository {
         sku: row.productSku,
         status: row.productStatus,
       },
+      variant: null,
     }));
 
     return {
@@ -314,6 +382,9 @@ export class InventoryRepository {
 
     if (filters.productId) {
       where.productId = filters.productId;
+    }
+    if (filters.variantId) {
+      where.variantId = filters.variantId;
     }
     if (filters.type) {
       where.type = filters.type;
@@ -345,7 +416,11 @@ export class InventoryRepository {
   private async lockInventoryRow(
     tx: Prisma.TransactionClient,
     productId: string,
+    variantId?: string | null,
   ): Promise<LockedInventoryRow | null> {
+    const whereClause = variantId
+      ? Prisma.sql`variant_id = ${variantId}`
+      : Prisma.sql`product_id = ${productId} AND variant_id IS NULL`;
     const rows = await tx.$queryRaw<LockedInventoryRow[]>(Prisma.sql`
       SELECT
         id,
@@ -355,7 +430,7 @@ export class InventoryRepository {
         available_stock,
         low_stock_threshold
       FROM inventory
-      WHERE product_id = ${productId}
+      WHERE ${whereClause}
       FOR UPDATE
     `);
 
@@ -375,27 +450,54 @@ export class InventoryRepository {
 
   async addStock(params: {
     productId: string;
+    variantId?: string | null;
     quantity: number;
     reason?: string;
     adminId: string;
     lowStockThreshold?: number;
   }): Promise<InventoryMutationResult> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.inventory.upsert({
-        where: { productId: params.productId },
-        update: {},
-        create: {
-          productId: params.productId,
-          totalStock: 0,
-          reservedStock: 0,
-          availableStock: 0,
-          lowStockThreshold:
-            params.lowStockThreshold ??
-            APP_CONSTANTS.INVENTORY_DEFAULT_LOW_STOCK_THRESHOLD,
-        },
-      });
+      if (params.variantId) {
+        await tx.inventory.upsert({
+          where: { variantId: params.variantId },
+          update: {},
+          create: {
+            productId: params.productId,
+            variantId: params.variantId,
+            totalStock: 0,
+            reservedStock: 0,
+            availableStock: 0,
+            lowStockThreshold:
+              params.lowStockThreshold ??
+              APP_CONSTANTS.INVENTORY_DEFAULT_LOW_STOCK_THRESHOLD,
+          },
+        });
+      } else {
+        const existing = await tx.inventory.findFirst({
+          where: { productId: params.productId, variantId: null },
+          select: { id: true },
+        });
+        if (!existing) {
+          await tx.inventory.create({
+            data: {
+              productId: params.productId,
+              variantId: null,
+              totalStock: 0,
+              reservedStock: 0,
+              availableStock: 0,
+              lowStockThreshold:
+                params.lowStockThreshold ??
+                APP_CONSTANTS.INVENTORY_DEFAULT_LOW_STOCK_THRESHOLD,
+            },
+          });
+        }
+      }
 
-      const locked = await this.lockInventoryRow(tx, params.productId);
+      const locked = await this.lockInventoryRow(
+        tx,
+        params.productId,
+        params.variantId,
+      );
       if (!locked) {
         throw new InventoryNotFoundError();
       }
@@ -405,7 +507,7 @@ export class InventoryRepository {
       const newTotalStock = locked.total_stock + params.quantity;
 
       const inventory = await tx.inventory.update({
-        where: { productId: params.productId },
+        where: { id: locked.id },
         data: {
           totalStock: newTotalStock,
           availableStock: newAvailableStock,
@@ -419,6 +521,7 @@ export class InventoryRepository {
       const transaction = await tx.inventoryTransaction.create({
         data: {
           productId: params.productId,
+          variantId: params.variantId ?? null,
           type: InventoryTransactionType.STOCK_ADDED,
           quantity: params.quantity,
           previousStock: previousAvailableStock,
@@ -440,12 +543,17 @@ export class InventoryRepository {
 
   async removeStock(params: {
     productId: string;
+    variantId?: string | null;
     quantity: number;
     reason: string;
     adminId: string;
   }): Promise<InventoryMutationResult> {
     return this.prisma.$transaction(async (tx) => {
-      const locked = await this.lockInventoryRow(tx, params.productId);
+      const locked = await this.lockInventoryRow(
+        tx,
+        params.productId,
+        params.variantId,
+      );
       if (!locked) {
         throw new InventoryNotFoundError();
       }
@@ -461,7 +569,7 @@ export class InventoryRepository {
       const newTotalStock = locked.total_stock - params.quantity;
 
       const inventory = await tx.inventory.update({
-        where: { productId: params.productId },
+        where: { id: locked.id },
         data: {
           totalStock: newTotalStock,
           availableStock: newAvailableStock,
@@ -472,6 +580,7 @@ export class InventoryRepository {
       const transaction = await tx.inventoryTransaction.create({
         data: {
           productId: params.productId,
+          variantId: params.variantId ?? null,
           type: InventoryTransactionType.STOCK_REMOVED,
           quantity: -params.quantity,
           previousStock: previousAvailableStock,
@@ -493,13 +602,18 @@ export class InventoryRepository {
 
   async adjustStock(params: {
     productId: string;
+    variantId?: string | null;
     adjustment: number;
     reason: string;
     adminId: string;
     lowStockThreshold?: number;
   }): Promise<InventoryMutationResult> {
     return this.prisma.$transaction(async (tx) => {
-      const locked = await this.lockInventoryRow(tx, params.productId);
+      const locked = await this.lockInventoryRow(
+        tx,
+        params.productId,
+        params.variantId,
+      );
       if (!locked) {
         throw new InventoryNotFoundError();
       }
@@ -513,7 +627,7 @@ export class InventoryRepository {
       }
 
       const inventory = await tx.inventory.update({
-        where: { productId: params.productId },
+        where: { id: locked.id },
         data: {
           totalStock: newTotalStock,
           availableStock: newAvailableStock,
@@ -527,6 +641,7 @@ export class InventoryRepository {
       const transaction = await tx.inventoryTransaction.create({
         data: {
           productId: params.productId,
+          variantId: params.variantId ?? null,
           type: InventoryTransactionType.STOCK_ADJUSTED,
           quantity: params.adjustment,
           previousStock: previousAvailableStock,
@@ -548,11 +663,16 @@ export class InventoryRepository {
 
   async reserveStock(params: {
     productId: string;
+    variantId?: string | null;
     quantity: number;
     orderId: string;
   }): Promise<InventoryMutationResult> {
     return this.prisma.$transaction(async (tx) => {
-      const locked = await this.lockInventoryRow(tx, params.productId);
+      const locked = await this.lockInventoryRow(
+        tx,
+        params.productId,
+        params.variantId,
+      );
       if (!locked) {
         throw new InventoryNotFoundError();
       }
@@ -565,7 +685,7 @@ export class InventoryRepository {
       const newReservedStock = locked.reserved_stock + params.quantity;
 
       const inventory = await tx.inventory.update({
-        where: { productId: params.productId },
+        where: { id: locked.id },
         data: {
           availableStock: newAvailableStock,
           reservedStock: newReservedStock,
@@ -576,6 +696,7 @@ export class InventoryRepository {
       const transaction = await tx.inventoryTransaction.create({
         data: {
           productId: params.productId,
+          variantId: params.variantId ?? null,
           type: InventoryTransactionType.STOCK_RESERVED,
           quantity: -params.quantity,
           previousStock: previousAvailableStock,
@@ -597,11 +718,16 @@ export class InventoryRepository {
 
   async releaseReservedStock(params: {
     productId: string;
+    variantId?: string | null;
     quantity: number;
     orderId: string;
   }): Promise<InventoryMutationResult> {
     return this.prisma.$transaction(async (tx) => {
-      const locked = await this.lockInventoryRow(tx, params.productId);
+      const locked = await this.lockInventoryRow(
+        tx,
+        params.productId,
+        params.variantId,
+      );
       if (!locked) {
         throw new InventoryNotFoundError();
       }
@@ -614,7 +740,7 @@ export class InventoryRepository {
       const newReservedStock = locked.reserved_stock - params.quantity;
 
       const inventory = await tx.inventory.update({
-        where: { productId: params.productId },
+        where: { id: locked.id },
         data: {
           availableStock: newAvailableStock,
           reservedStock: newReservedStock,
@@ -625,6 +751,7 @@ export class InventoryRepository {
       const transaction = await tx.inventoryTransaction.create({
         data: {
           productId: params.productId,
+          variantId: params.variantId ?? null,
           type: InventoryTransactionType.STOCK_RELEASED,
           quantity: params.quantity,
           previousStock: previousAvailableStock,
@@ -646,11 +773,16 @@ export class InventoryRepository {
 
   async confirmStockSale(params: {
     productId: string;
+    variantId?: string | null;
     quantity: number;
     orderId: string;
   }): Promise<InventoryMutationResult> {
     return this.prisma.$transaction(async (tx) => {
-      const locked = await this.lockInventoryRow(tx, params.productId);
+      const locked = await this.lockInventoryRow(
+        tx,
+        params.productId,
+        params.variantId,
+      );
       if (!locked) {
         throw new InventoryNotFoundError();
       }
@@ -666,7 +798,7 @@ export class InventoryRepository {
       const newTotalStock = locked.total_stock - params.quantity;
 
       const inventory = await tx.inventory.update({
-        where: { productId: params.productId },
+        where: { id: locked.id },
         data: {
           reservedStock: newReservedStock,
           totalStock: newTotalStock,
@@ -677,6 +809,7 @@ export class InventoryRepository {
       const transaction = await tx.inventoryTransaction.create({
         data: {
           productId: params.productId,
+          variantId: params.variantId ?? null,
           type: InventoryTransactionType.STOCK_SOLD,
           quantity: -params.quantity,
           previousStock: previousAvailableStock,

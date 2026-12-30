@@ -204,7 +204,7 @@ export class CategoryService {
       data.slug !== undefined ||
       data.isActive !== undefined
     ) {
-      await invalidateCachePattern("products:v2:*");
+      await invalidateCachePattern("products:v3:*");
     }
     logger.info(
       { event: "category.updated", categoryId: id, categoryName: category.name, adminUserId },

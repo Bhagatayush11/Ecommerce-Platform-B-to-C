@@ -81,6 +81,9 @@ export const CART_ERROR_MESSAGES = {
   NOT_FOUND: "Cart not found.",
   PRODUCT_NOT_FOUND: "Product not found.",
   PRODUCT_UNAVAILABLE: "This product is currently unavailable.",
+  VARIANT_NOT_FOUND: "The selected product variant was not found.",
+  VARIANT_UNAVAILABLE: "The selected product variant is currently unavailable.",
+  VARIANT_REQUIRED: "Please select a product variant before adding to cart.",
   INVALID_QUANTITY: "Quantity must be a positive integer.",
   MAX_QUANTITY_EXCEEDED: "Requested quantity exceeds the maximum allowed per item.",
   INSUFFICIENT_STOCK: "There is not enough stock to fulfill this cart.",
@@ -210,6 +213,39 @@ export const BULK_IMPORT_ERROR_MESSAGES = {
   RATE_LIMIT_EXCEEDED: "Too many import upload requests. Please try again later.",
   NO_ROWS_FOUND: "No product records were found in the uploaded file.",
   IDEMPOTENCY_CONFLICT: "An import job with this idempotency key already exists.",
+} as const;
+
+export const PRODUCT_VARIANT_ERROR_MESSAGES = {
+  ATTRIBUTE_NOT_FOUND: "Product attribute not found.",
+  ATTRIBUTE_INACTIVE: "This product attribute is inactive.",
+  DUPLICATE_ATTRIBUTE_SLUG: "An attribute with this name or slug already exists.",
+  ATTRIBUTE_IN_USE:
+    "This attribute is used by existing variants and cannot be deleted. Deactivate it instead.",
+  ATTRIBUTE_VALUE_NOT_FOUND: "Product attribute value not found.",
+  DUPLICATE_ATTRIBUTE_VALUE:
+    "This value already exists for the selected attribute.",
+  ATTRIBUTE_VALUE_IN_USE:
+    "This attribute value is used by existing variants and cannot be deleted.",
+  VARIANT_NOT_FOUND: "Product variant not found.",
+  VARIANT_UNAVAILABLE: "The selected product variant is currently unavailable.",
+  VARIANT_REQUIRED: "Please select a product variant before continuing.",
+  DUPLICATE_SKU: "A product variant with this SKU already exists.",
+  DUPLICATE_COMBINATION:
+    "A variant with this exact attribute combination already exists for this product.",
+  INVALID_ATTRIBUTE_SELECTION:
+    "Each variant must have valid, active attribute values with at most one value per attribute.",
+  EMPTY_COMBINATIONS:
+    "Provide at least one attribute with values to generate combinations.",
+  TOO_MANY_COMBINATIONS:
+    "The generated combinations exceed the maximum allowed per request.",
+  INVALID_PRICE: "The variant price is invalid.",
+  COMPARE_AT_PRICE_INVALID:
+    "Compare-at price must be greater than or equal to the variant price.",
+  VARIANT_REFERENCED_BY_ORDERS:
+    "This variant is referenced by historical orders and cannot be hard deleted. It has been archived instead.",
+  CANNOT_CHANGE_REFERENCED_ATTRIBUTES:
+    "Attribute values cannot be changed for a variant that is referenced by historical orders.",
+  PRODUCT_NOT_FOUND: "Product not found.",
 } as const;
 
 export const SERVER_ERROR_MESSAGES = {

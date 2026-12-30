@@ -116,6 +116,26 @@ export const BULK_IMPORT_SUCCESS_MESSAGES = {
   HISTORY_RETRIEVED: "Bulk import history retrieved successfully.",
 } as const;
 
+export const PRODUCT_VARIANT_SUCCESS_MESSAGES = {
+  ATTRIBUTE_CREATED: "Product attribute created successfully.",
+  ATTRIBUTE_LIST_RETRIEVED: "Product attributes retrieved successfully.",
+  ATTRIBUTE_RETRIEVED: "Product attribute retrieved successfully.",
+  ATTRIBUTE_UPDATED: "Product attribute updated successfully.",
+  ATTRIBUTE_DELETED: "Product attribute deleted successfully.",
+  ATTRIBUTE_DEACTIVATED: "Product attribute deactivated successfully.",
+  ATTRIBUTE_VALUE_CREATED: "Attribute value added successfully.",
+  ATTRIBUTE_VALUE_UPDATED: "Attribute value updated successfully.",
+  ATTRIBUTE_VALUE_DELETED: "Attribute value deleted successfully.",
+  COMBINATIONS_GENERATED: "Variant combinations generated successfully.",
+  VARIANTS_CREATED: "Product variants created successfully.",
+  VARIANT_LIST_RETRIEVED: "Product variants retrieved successfully.",
+  VARIANT_RETRIEVED: "Product variant retrieved successfully.",
+  VARIANT_UPDATED: "Product variant updated successfully.",
+  VARIANT_STATUS_UPDATED: "Product variant status updated successfully.",
+  VARIANT_DELETED: "Product variant deleted successfully.",
+  VARIANT_ARCHIVED: "Product variant archived successfully.",
+} as const;
+
 export const ADMIN_SUCCESS_MESSAGES = {
   OPERATION_COMPLETED: "Administrative operation completed successfully.",
 } as const;

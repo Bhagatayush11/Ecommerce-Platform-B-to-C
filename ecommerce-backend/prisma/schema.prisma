@@ -31,6 +31,17 @@ enum ProductStatus {
   ARCHIVED
 }
 
+enum ProductAttributeStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ProductVariantStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
 enum InventoryTransactionType {
   STOCK_ADDED
   STOCK_REMOVED
@@ -266,10 +277,12 @@ model Product {
   categorySnapshot Json          @map("category_snapshot")
   status           ProductStatus @default(DRAFT)
   isFeatured       Boolean       @default(false) @map("is_featured")
+  hasVariants      Boolean       @default(false) @map("has_variants")
 
   category              Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   images                ProductImage[]
-  inventory             Inventory?
+  variants              ProductVariant[]
+  inventory             Inventory[]
   inventoryTransactions InventoryTransaction[]
   cartItems             CartItem[]
 
@@ -287,9 +300,83 @@ model Product {
   @@map("products")
 }
 
+model ProductAttribute {
+  id        String                 @id @default(cuid()) @db.VarChar(30)
+  name      String                 @db.VarChar(100)
+  slug      String                 @unique @db.VarChar(120)
+  status    ProductAttributeStatus @default(ACTIVE)
+  createdAt DateTime               @default(now()) @map("created_at")
+  updatedAt DateTime               @updatedAt @map("updated_at")
+
+  values            ProductAttributeValue[]
+  variantAttributes ProductVariantAttribute[]
+
+  @@index([status])
+  @@map("product_attributes")
+}
+
+model ProductAttributeValue {
+  id          String   @id @default(cuid()) @db.VarChar(30)
+  attributeId String   @map("attribute_id") @db.VarChar(30)
+  value       String   @db.VarChar(100)
+  slug        String   @db.VarChar(120)
+  colorHex    String?  @map("color_hex") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  attribute         ProductAttribute          @relation(fields: [attributeId], references: [id], onDelete: Restrict)
+  variantAttributes ProductVariantAttribute[]
+
+  @@unique([attributeId, slug])
+  @@index([attributeId])
+  @@map("product_attribute_values")
+}
+
+model ProductVariant {
+  id             String               @id @default(cuid()) @db.VarChar(30)
+  productId      String               @map("product_id") @db.VarChar(30)
+  sku            String               @unique @db.VarChar(100)
+  price          Decimal              @db.Decimal(12, 2)
+  compareAtPrice Decimal?             @map("compare_at_price") @db.Decimal(12, 2)
+  combinationKey String               @map("combination_key") @db.VarChar(255)
+  status         ProductVariantStatus @default(ACTIVE)
+  isDefault      Boolean              @default(false) @map("is_default")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  product               Product                   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attributes            ProductVariantAttribute[]
+  images                ProductImage[]
+  inventory             Inventory?
+  inventoryTransactions InventoryTransaction[]
+  cartItems             CartItem[]
+
+  @@unique([productId, combinationKey])
+  @@index([productId, status])
+  @@index([status])
+  @@map("product_variants")
+}
+
+model ProductVariantAttribute {
+  id               String @id @default(cuid()) @db.VarChar(30)
+  variantId        String @map("variant_id") @db.VarChar(30)
+  attributeId      String @map("attribute_id") @db.VarChar(30)
+  attributeValueId String @map("attribute_value_id") @db.VarChar(30)
+
+  variant        ProductVariant        @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  attribute      ProductAttribute      @relation(fields: [attributeId], references: [id], onDelete: Restrict)
+  attributeValue ProductAttributeValue @relation(fields: [attributeValueId], references: [id], onDelete: Restrict)
+
+  @@unique([variantId, attributeId])
+  @@index([attributeId])
+  @@index([attributeValueId])
+  @@map("product_variant_attributes")
+}
+
 model ProductImage {
   id              String   @id @default(cuid()) @db.VarChar(30)
   productId       String   @map("product_id") @db.VarChar(30)
+  variantId       String?  @map("variant_id") @db.VarChar(30)
   imageUrl        String   @map("image_url") @db.VarChar(1000)
   publicId        String   @unique @map("public_id") @db.VarChar(255)
   altText         String?  @map("alt_text") @db.VarChar(255)
@@ -299,16 +386,19 @@ model ProductImage {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
 
   @@index([productId, position])
   @@index([productId, isPrimary])
+  @@index([variantId, position])
   @@map("product_images")
 }
 
 model Inventory {
   id                String   @id @default(cuid()) @db.VarChar(30)
-  productId         String   @unique @map("product_id") @db.VarChar(30)
+  productId         String   @map("product_id") @db.VarChar(30)
+  variantId         String?  @unique @map("variant_id") @db.VarChar(30)
   totalStock        Int      @default(0) @map("total_stock") @db.UnsignedInt
   reservedStock     Int      @default(0) @map("reserved_stock") @db.UnsignedInt
   availableStock    Int      @default(0) @map("available_stock") @db.UnsignedInt
@@ -316,8 +406,10 @@ model Inventory {
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
+  @@index([productId])
   @@index([availableStock])
   @@index([lowStockThreshold])
   @@index([updatedAt])
@@ -327,6 +419,7 @@ model Inventory {
 model InventoryTransaction {
   id            String                   @id @default(cuid()) @db.VarChar(30)
   productId     String                   @map("product_id") @db.VarChar(30)
+  variantId     String?                  @map("variant_id") @db.VarChar(30)
   type          InventoryTransactionType
   quantity      Int
   previousStock Int                      @map("previous_stock")
@@ -335,10 +428,12 @@ model InventoryTransaction {
   adminId       String?                  @map("admin_id") @db.VarChar(30)
   createdAt     DateTime                 @default(now()) @map("created_at")
 
-  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
-  admin   User?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  admin   User?           @relation(fields: [adminId], references: [id], onDelete: SetNull)
 
   @@index([productId, createdAt])
+  @@index([variantId, createdAt])
   @@index([type])
   @@index([adminId])
   @@index([createdAt])
@@ -358,18 +453,22 @@ model Cart {
 }
 
 model CartItem {
-  id        String   @id @default(cuid()) @db.VarChar(30)
-  cartId    String   @map("cart_id") @db.VarChar(30)
-  productId String   @map("product_id") @db.VarChar(30)
-  quantity  Int      @db.UnsignedInt
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id         String   @id @default(cuid()) @db.VarChar(30)
+  cartId     String   @map("cart_id") @db.VarChar(30)
+  productId  String   @map("product_id") @db.VarChar(30)
+  variantId  String?  @map("variant_id") @db.VarChar(30)
+  variantKey String   @default("") @map("variant_key") @db.VarChar(30)
+  quantity   Int      @db.UnsignedInt
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
-  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cart    Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
-  @@unique([cartId, productId])
+  @@unique([cartId, productId, variantKey])
   @@index([productId])
+  @@index([variantId])
   @@map("cart_items")
 }
 
@@ -424,21 +523,24 @@ model Order {
 }
 
 model OrderItem {
-  id           String   @id @default(cuid()) @db.VarChar(30)
-  orderId      String   @map("order_id") @db.VarChar(30)
-  productId    String   @map("product_id") @db.VarChar(30)
-  productName  String   @map("product_name") @db.VarChar(200)
-  productImage String?  @map("product_image") @db.VarChar(1000)
-  sku          String?  @db.VarChar(100)
-  unitPrice    Decimal  @map("unit_price") @db.Decimal(12, 2)
-  quantity     Int      @db.UnsignedInt
-  subtotal     Decimal  @db.Decimal(12, 2)
-  createdAt    DateTime @default(now()) @map("created_at")
+  id                String   @id @default(cuid()) @db.VarChar(30)
+  orderId           String   @map("order_id") @db.VarChar(30)
+  productId         String   @map("product_id") @db.VarChar(30)
+  variantId         String?  @map("variant_id") @db.VarChar(30)
+  productName       String   @map("product_name") @db.VarChar(200)
+  productImage      String?  @map("product_image") @db.VarChar(1000)
+  sku               String?  @db.VarChar(100)
+  variantAttributes Json?    @map("variant_attributes")
+  unitPrice         Decimal  @map("unit_price") @db.Decimal(12, 2)
+  quantity          Int      @db.UnsignedInt
+  subtotal          Decimal  @db.Decimal(12, 2)
+  createdAt         DateTime @default(now()) @map("created_at")
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
   @@index([productId])
+  @@index([variantId])
   @@map("order_items")
 }
 

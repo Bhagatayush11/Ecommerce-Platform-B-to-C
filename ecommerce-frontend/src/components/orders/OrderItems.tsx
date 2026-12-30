@@ -52,6 +52,25 @@ export function OrderItems({ items, showSku = false }: OrderItemsProps) {
                 <p className="text-sm font-semibold text-slate-950 sm:text-base">
                   {item.productName}
                 </p>
+                {item.variantAttributes && item.variantAttributes.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {item.variantAttributes.map((attr) => (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        key={`${attr.attributeId}-${attr.valueId}`}
+                      >
+                        {attr.colorHex && (
+                          <span
+                            aria-hidden="true"
+                            className="size-2.5 rounded-full border border-black/15"
+                            style={{ backgroundColor: attr.colorHex }}
+                          />
+                        )}
+                        {attr.attributeName}: {attr.value}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {showSku && item.sku && (
                   <p className="mt-0.5 text-xs text-slate-500">
                     SKU: {item.sku}

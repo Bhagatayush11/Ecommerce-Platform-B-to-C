@@ -1,5 +1,11 @@
 import { Prisma } from "../../../generated/prisma";
 import { Decimal } from "@prisma/client/runtime/library";
+import {
+  buildCustomerAttributeOptions,
+  type CustomerAttributeOptionDTO,
+  type VariantAttributeSnapshotDTO,
+  type VariantInventoryDTO,
+} from "../variants/variants.dto";
 import type {
   ProductListRecord,
   ProductRecord,
@@ -9,6 +15,21 @@ export interface ProductCategoryDTO {
   name: string;
   slug: string;
   isActive: boolean;
+}
+
+export interface ProductVariantSummaryDTO {
+  id: string;
+  productId: string;
+  sku: string;
+  price: string;
+  compareAtPrice: string | null;
+  combinationKey: string;
+  label: string;
+  status: "ACTIVE" | "INACTIVE" | "ARCHIVED";
+  isDefault: boolean;
+  attributes: VariantAttributeSnapshotDTO[];
+  images: ProductImageSummaryDTO[];
+  inventory: VariantInventoryDTO | null;
 }
 
 export interface ProductResponseDTO {
@@ -27,6 +48,9 @@ export interface ProductResponseDTO {
   images: ProductImageSummaryDTO[];
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
   isFeatured: boolean;
+  hasVariants: boolean;
+  attributes: CustomerAttributeOptionDTO[];
+  variants: ProductVariantSummaryDTO[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -37,9 +61,13 @@ export interface ProductImageSummaryDTO {
   altText: string | null;
   isPrimary: boolean;
   position: number;
+  variantId?: string | null;
 }
 
-export type ProductListItemDTO = Omit<ProductResponseDTO, "images">;
+export type ProductListItemDTO = Omit<
+  ProductResponseDTO,
+  "images" | "attributes" | "variants"
+>;
 
 export interface ProductListDTO {
   data: ProductListItemDTO[];
@@ -91,6 +119,7 @@ function toProductFields(product: ProductRecord | ProductListRecord) {
     category: toProductCategoryDTO(product.categorySnapshot),
     status: product.status,
     isFeatured: product.isFeatured,
+    hasVariants: product.hasVariants,
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
   };
@@ -102,6 +131,7 @@ function toProductImageSummary(image: {
   altText: string | null;
   isPrimary: boolean;
   position: number;
+  variantId?: string | null;
 }): ProductImageSummaryDTO {
   return {
     id: image.id,
@@ -109,17 +139,88 @@ function toProductImageSummary(image: {
     altText: image.altText,
     isPrimary: image.isPrimary,
     position: image.position,
+    variantId: image.variantId ?? null,
   };
+}
+
+function computeStockStatus(
+  availableStock: number,
+  lowStockThreshold: number,
+): "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK" {
+  if (availableStock <= 0) return "OUT_OF_STOCK";
+  if (availableStock <= lowStockThreshold) return "LOW_STOCK";
+  return "IN_STOCK";
 }
 
 export function toProductResponseDTO(
   product: ProductRecord,
 ): ProductResponseDTO {
   const images = product.images.map(toProductImageSummary);
+  const parentPrimary =
+    images.find((image) => image.isPrimary && !image.variantId) ??
+    images.find((image) => image.isPrimary) ??
+    images[0] ??
+    null;
+
+  const variants: ProductVariantSummaryDTO[] = product.variants.map(
+    (variant) => {
+      const attributes: VariantAttributeSnapshotDTO[] = variant.attributes.map(
+        (attr) => ({
+          attributeId: attr.attribute.id,
+          attributeName: attr.attribute.name,
+          attributeSlug: attr.attribute.slug,
+          valueId: attr.attributeValue.id,
+          value: attr.attributeValue.value,
+          valueSlug: attr.attributeValue.slug,
+          colorHex: attr.attributeValue.colorHex,
+        }),
+      );
+      return {
+        id: variant.id,
+        productId: variant.productId,
+        sku: variant.sku,
+        price: serializeDecimal(variant.price),
+        compareAtPrice: variant.compareAtPrice
+          ? serializeDecimal(variant.compareAtPrice)
+          : null,
+        combinationKey: variant.combinationKey,
+        label: attributes.map((a) => a.value).join(" / "),
+        status: variant.status,
+        isDefault: variant.isDefault,
+        attributes,
+        images: variant.images.map(toProductImageSummary),
+        inventory: variant.inventory
+          ? {
+              id: variant.inventory.id,
+              totalStock: variant.inventory.totalStock,
+              reservedStock: variant.inventory.reservedStock,
+              availableStock: variant.inventory.availableStock,
+              lowStockThreshold: variant.inventory.lowStockThreshold,
+              stockStatus: computeStockStatus(
+                variant.inventory.availableStock,
+                variant.inventory.lowStockThreshold,
+              ),
+            }
+          : null,
+      };
+    },
+  );
+
+  const attributes = buildCustomerAttributeOptions(
+    variants.map((v) => ({
+      ...v,
+      images: [],
+      createdAt: product.createdAt,
+      updatedAt: product.updatedAt,
+    })),
+  );
+
   return {
     ...toProductFields(product),
-    primaryImage: images.find((image) => image.isPrimary) ?? null,
+    primaryImage: parentPrimary,
     images,
+    attributes,
+    variants,
   };
 }
 

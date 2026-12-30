@@ -342,9 +342,14 @@ export class OrderService {
 
     const orderItems = cart.items.map((item) => ({
       productId: item.productId,
+      variantId: item.variantId ?? null,
       productName: item.productName,
       productImage: item.imageUrl,
       sku: item.sku,
+      variantAttributes:
+        item.variantAttributes.length > 0
+          ? (item.variantAttributes as unknown as Prisma.InputJsonValue)
+          : null,
       unitPrice: item.unitPrice,
       quantity: item.quantity,
       subtotal: item.subtotal,
@@ -406,7 +411,11 @@ export class OrderService {
     const itemsToReserve = cart.items.filter(
       (item) => item.availableStock !== null,
     );
-    const reservedItems: Array<{ productId: string; quantity: number }> = [];
+    const reservedItems: Array<{
+      productId: string;
+      variantId: string | null;
+      quantity: number;
+    }> = [];
 
     try {
       for (const item of itemsToReserve) {
@@ -414,9 +423,11 @@ export class OrderService {
           item.productId,
           item.quantity,
           order.id,
+          item.variantId,
         );
         reservedItems.push({
           productId: item.productId,
+          variantId: item.variantId ?? null,
           quantity: item.quantity,
         });
       }
@@ -438,6 +449,7 @@ export class OrderService {
             reserved.productId,
             reserved.quantity,
             order.id,
+            reserved.variantId,
           );
         } catch (releaseError) {
           logger.error(
@@ -863,6 +875,7 @@ export class OrderService {
           item.productId,
           item.quantity,
           order.id,
+          item.variantId,
         );
       }
     }

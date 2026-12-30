@@ -10,11 +10,11 @@ export const CACHE_TTL = {
 
 export const CACHE_KEYS = {
   products: {
-    list: (queryHash = "active") => `products:v2:list:${queryHash}`,
-    detail: (productId: string) => `products:v2:id:${productId}`,
-    slug: (slug: string) => `products:v2:slug:${slug}`,
+    list: (queryHash = "active") => `products:v3:list:${queryHash}`,
+    detail: (productId: string) => `products:v3:id:${productId}`,
+    slug: (slug: string) => `products:v3:slug:${slug}`,
     featured: (queryHash = "default") =>
-      `products:v2:featured:${queryHash}`,
+      `products:v3:featured:${queryHash}`,
   },
   productImages: {
     list: (productId: string) => `product-images:list:${productId}`,
@@ -32,9 +32,16 @@ export const CACHE_KEYS = {
   inventory: {
     list: (queryHash = "default") => `inventory:list:${queryHash}`,
     detail: (productId: string) => `inventory:product:${productId}`,
+    variantDetail: (variantId: string) => `inventory:variant:${variantId}`,
     lowStock: (queryHash = "default") => `inventory:low-stock:${queryHash}`,
     listPattern: "inventory:list:*",
     lowStockPattern: "inventory:low-stock:*",
+  },
+  variants: {
+    attributesList: (queryHash = "all") => `variants:attributes:${queryHash}`,
+    attributesPattern: "variants:attributes:*",
+    productList: (productId: string) => `variants:product:${productId}`,
+    detail: (variantId: string) => `variants:detail:${variantId}`,
   },
   cart: {
     user: (userId: string) => `cart:user:${userId}`,

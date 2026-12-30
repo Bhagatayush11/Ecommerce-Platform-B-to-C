@@ -3,6 +3,7 @@ import { Prisma } from "../../../generated/prisma";
 export const productImageSelect = {
   id: true,
   productId: true,
+  variantId: true,
   imageUrl: true,
   publicId: true,
   altText: true,

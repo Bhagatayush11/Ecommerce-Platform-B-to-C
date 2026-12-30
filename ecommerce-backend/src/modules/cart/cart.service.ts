@@ -67,12 +67,14 @@ export class CartService {
     const product = await this.validatePurchasableProduct(
       userId,
       input.productId,
+      input.variantId ?? null,
     );
 
     const existingItem =
       await this.cartRepository.findCartItemByUserAndProduct(
         userId,
         input.productId,
+        input.variantId ?? null,
       );
     const resultingQuantity = (existingItem?.quantity ?? 0) + input.quantity;
 
@@ -80,12 +82,18 @@ export class CartService {
       throw badRequest(CART_ERROR_MESSAGES.MAX_QUANTITY_EXCEEDED);
     }
 
-    this.validateAvailableStock(userId, product, resultingQuantity);
+    this.validateAvailableStock(
+      userId,
+      product,
+      resultingQuantity,
+      input.variantId ?? null,
+    );
 
     const updatedCart = await this.cartRepository.upsertCartItem(
       userId,
       input.productId,
       input.quantity,
+      input.variantId ?? null,
     );
     await invalidateCacheKeys(CACHE_KEYS.cart.user(userId));
 
@@ -100,6 +108,7 @@ export class CartService {
         userId,
         cartId: updatedCart.id,
         productId: input.productId,
+        variantId: input.variantId ?? null,
         quantity: input.quantity,
         totalQuantity: resultingQuantity,
       },
@@ -110,21 +119,30 @@ export class CartService {
 
   async updateItemQuantity(
     userId: string,
-    productId: string,
+    identifier: string,
     input: UpdateCartItemInput,
   ): Promise<CartResponseDTO> {
     const existingItem =
-      await this.cartRepository.findCartItemByUserAndProduct(userId, productId);
+      await this.cartRepository.findCartItemByIdentifier(userId, identifier);
     if (!existingItem) {
       throw notFoundError(CART_ERROR_MESSAGES.ITEM_NOT_FOUND);
     }
 
-    const product = await this.validatePurchasableProduct(userId, productId);
-    this.validateAvailableStock(userId, product, input.quantity);
-
-    const updatedCart = await this.cartRepository.updateCartItemQuantity(
+    const product = await this.validatePurchasableProduct(
       userId,
-      productId,
+      existingItem.productId,
+      existingItem.variantId,
+    );
+    this.validateAvailableStock(
+      userId,
+      product,
+      input.quantity,
+      existingItem.variantId,
+    );
+
+    const updatedCart = await this.cartRepository.updateCartItemQuantityById(
+      userId,
+      existingItem.id,
       input.quantity,
     );
     if (!updatedCart) {
@@ -143,7 +161,9 @@ export class CartService {
         event: "cart.item.updated",
         userId,
         cartId: updatedCart.id,
-        productId,
+        itemId: existingItem.id,
+        productId: existingItem.productId,
+        variantId: existingItem.variantId,
         quantity: input.quantity,
       },
       "Cart item quantity updated",
@@ -153,11 +173,17 @@ export class CartService {
 
   async removeItem(
     userId: string,
-    productId: string,
+    identifier: string,
   ): Promise<CartResponseDTO> {
-    const updatedCart = await this.cartRepository.removeCartItem(
+    const existingItem =
+      await this.cartRepository.findCartItemByIdentifier(userId, identifier);
+    if (!existingItem) {
+      throw notFoundError(CART_ERROR_MESSAGES.ITEM_NOT_FOUND);
+    }
+
+    const updatedCart = await this.cartRepository.removeCartItemById(
       userId,
-      productId,
+      existingItem.id,
     );
     if (!updatedCart) {
       throw notFoundError(CART_ERROR_MESSAGES.ITEM_NOT_FOUND);
@@ -175,7 +201,9 @@ export class CartService {
         event: "cart.item.removed",
         userId,
         cartId: updatedCart.id,
-        productId,
+        itemId: existingItem.id,
+        productId: existingItem.productId,
+        variantId: existingItem.variantId,
       },
       "Cart item removed successfully",
     );
@@ -195,6 +223,7 @@ export class CartService {
   private async validatePurchasableProduct(
     userId: string,
     productId: string,
+    variantId: string | null = null,
   ): Promise<CartProductRecord> {
     const product = await this.cartRepository.findProductForCart(productId);
     if (!product) {
@@ -215,6 +244,20 @@ export class CartService {
       throw badRequest(CART_ERROR_MESSAGES.PRODUCT_UNAVAILABLE);
     }
 
+    if (product.hasVariants && !variantId) {
+      throw badRequest(CART_ERROR_MESSAGES.VARIANT_REQUIRED);
+    }
+
+    if (variantId) {
+      const variant = product.variants.find((v) => v.id === variantId);
+      if (!variant) {
+        throw notFoundError(CART_ERROR_MESSAGES.VARIANT_NOT_FOUND);
+      }
+      if (variant.status !== "ACTIVE") {
+        throw badRequest(CART_ERROR_MESSAGES.VARIANT_UNAVAILABLE);
+      }
+    }
+
     return product;
   }
 
@@ -222,14 +265,21 @@ export class CartService {
     userId: string,
     product: CartProductRecord,
     requestedQuantity: number,
+    variantId: string | null = null,
   ): void {
-    const availableStock = product.inventory?.availableStock ?? null;
+    const variant = variantId
+      ? product.variants.find((v) => v.id === variantId) ?? null
+      : null;
+    const availableStock = variant
+      ? variant.inventory?.availableStock ?? null
+      : product.inventory[0]?.availableStock ?? null;
     if (availableStock !== null && availableStock < requestedQuantity) {
       logger.warn(
         {
           event: "cart.stock.insufficient",
           userId,
           productId: product.id,
+          variantId,
           requestedQuantity,
           availableStock,
         },

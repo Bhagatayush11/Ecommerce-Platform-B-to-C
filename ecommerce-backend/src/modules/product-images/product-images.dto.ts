@@ -3,6 +3,7 @@ import type { ProductImageRecord } from "./product-images.select";
 export interface ProductImageResponseDTO {
   id: string;
   productId: string;
+  variantId: string | null;
   imageUrl: string;
   altText: string | null;
   isPrimary: boolean;
@@ -21,6 +22,7 @@ export function toProductImageResponseDTO(
   return {
     id: image.id,
     productId: image.productId,
+    variantId: image.variantId ?? null,
     imageUrl: image.imageUrl,
     altText: image.altText,
     isPrimary: image.isPrimary,

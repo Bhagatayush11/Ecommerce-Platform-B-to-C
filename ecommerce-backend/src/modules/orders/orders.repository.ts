@@ -44,9 +44,11 @@ export interface CreateOrderData {
   notes?: string;
   items: Array<{
     productId: string;
+    variantId?: string | null;
     productName: string;
     productImage: string | null;
     sku: string | null;
+    variantAttributes?: Prisma.InputJsonValue | null;
     unitPrice: string;
     quantity: number;
     subtotal: string;
@@ -151,9 +153,15 @@ export class OrderRepository {
         items: {
           create: data.items.map((item) => ({
             productId: item.productId,
+            variantId: item.variantId ?? null,
             productName: item.productName,
             productImage: item.productImage,
             sku: item.sku,
+            variantAttributes:
+              item.variantAttributes === undefined ||
+              item.variantAttributes === null
+                ? Prisma.JsonNull
+                : item.variantAttributes,
             unitPrice: new Prisma.Decimal(item.unitPrice),
             quantity: item.quantity,
             subtotal: new Prisma.Decimal(item.subtotal),

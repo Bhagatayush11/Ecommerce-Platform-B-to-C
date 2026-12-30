@@ -47,6 +47,7 @@ export const uploadProductImagesMetadataSchema = z
 export const updateProductImageSchema = z
   .object({
     altText: altText.optional(),
+    variantId: resourceId.nullable().optional(),
     position: z
       .number()
       .int()

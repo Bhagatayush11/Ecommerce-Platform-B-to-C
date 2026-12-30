@@ -29,6 +29,12 @@ export const addCartItemSchema = z
       .trim()
       .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
       .max(VALIDATION_LIMITS.ID_MAX_LENGTH),
+    variantId: z
+      .string()
+      .trim()
+      .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.ID_MAX_LENGTH)
+      .optional(),
     quantity: quantitySchema,
   })
   .strict();

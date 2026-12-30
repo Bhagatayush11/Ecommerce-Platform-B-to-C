@@ -14,6 +14,7 @@ import {
 } from "../modules/orders/orders.routes";
 import { createPaymentsRouter } from "../modules/payments/payments.routes";
 import { createBulkImportRouter } from "../modules/bulk-product-import/bulk-import.routes";
+import { createVariantsRouter } from "../modules/variants/variants.routes";
 
 export function createApiRouter(prisma: PrismaClient) {
   const router = Router();
@@ -22,6 +23,7 @@ export function createApiRouter(prisma: PrismaClient) {
   router.use("/users", createUsersRouter(prisma));
   router.use("/categories", createCategoriesRouter(prisma));
   router.use(createProductImagesRouter(prisma));
+  router.use(createVariantsRouter(prisma));
   router.use("/products", createProductsRouter(prisma));
   router.use("/inventory", createInventoryRouter(prisma));
   router.use("/cart", createCartRouter(prisma));

@@ -119,6 +119,12 @@ export function CartItem({
                   {item.productName}
                 </h3>
               )}
+              {item.variantLabel && (
+                <p className="mt-1 text-xs font-medium text-emerald-800">
+                  {item.variantLabel}
+                  {item.sku ? ` · SKU ${item.sku}` : ""}
+                </p>
+              )}
               <p className="mt-1.5 text-sm font-medium text-slate-700">
                 {formatPrice(item.unitPrice)}{" "}
                 <span className="font-normal text-slate-500">each</span>
@@ -153,7 +159,7 @@ export function CartItem({
               itemName={item.productName}
               maxQuantity={maxQuantity}
               onChange={(nextQuantity) =>
-                onUpdateQuantity(item.productId, nextQuantity)
+                onUpdateQuantity(item.id, nextQuantity)
               }
               quantity={item.quantity}
             />
@@ -162,7 +168,7 @@ export function CartItem({
               aria-label={`Remove ${item.productName} from cart`}
               className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={isBusy}
-              onClick={() => onRemove(item.productId)}
+              onClick={() => onRemove(item.id)}
               type="button"
             >
               <Trash2 aria-hidden="true" className="size-4" />

@@ -11,13 +11,14 @@ const cartProductSelect = {
   sku: true,
   price: true,
   status: true,
+  hasVariants: true,
   category: {
     select: {
       isActive: true,
     },
   },
   images: {
-    where: { isPrimary: true, deletionPending: false },
+    where: { isPrimary: true, deletionPending: false, variantId: null },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     take: 1,
     select: {
@@ -25,11 +26,59 @@ const cartProductSelect = {
     },
   },
   inventory: {
+    where: { variantId: null },
+    take: 1,
     select: {
       availableStock: true,
     },
   },
+  variants: {
+    select: {
+      id: true,
+      sku: true,
+      price: true,
+      status: true,
+      attributes: {
+        orderBy: [{ attribute: { name: "asc" } }],
+        select: {
+          attribute: {
+            select: { id: true, name: true },
+          },
+          attributeValue: {
+            select: { id: true, value: true, colorHex: true },
+          },
+        },
+      },
+      images: {
+        where: { deletionPending: false },
+        orderBy: [{ isPrimary: "desc" }, { position: "asc" }],
+        take: 1,
+        select: {
+          imageUrl: true,
+        },
+      },
+      inventory: {
+        select: {
+          availableStock: true,
+        },
+      },
+    },
+  },
 } satisfies Prisma.ProductSelect;
+
+const cartStructureSelect = {
+  id: true,
+  userId: true,
+  items: {
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      productId: true,
+      variantId: true,
+      quantity: true,
+    },
+  },
+} satisfies Prisma.CartSelect;
 
 export class CartRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -37,18 +86,7 @@ export class CartRepository {
   findCartStructureByUserId(userId: string): Promise<CachedCartRecord | null> {
     return this.prisma.cart.findUnique({
       where: { userId },
-      select: {
-        id: true,
-        userId: true,
-        items: {
-          orderBy: { createdAt: "asc" },
-          select: {
-            id: true,
-            productId: true,
-            quantity: true,
-          },
-        },
-      },
+      select: cartStructureSelect,
     });
   }
 
@@ -72,16 +110,20 @@ export class CartRepository {
   async findCartItemByUserAndProduct(
     userId: string,
     productId: string,
-  ): Promise<{ id: string; cartId: string; quantity: number } | null> {
+    variantId?: string | null,
+  ): Promise<{ id: string; cartId: string; productId: string; variantId: string | null; quantity: number } | null> {
+    const variantKey = variantId ?? "";
     const cart = await this.prisma.cart.findUnique({
       where: { userId },
       select: {
         id: true,
         items: {
-          where: { productId },
+          where: { productId, variantKey },
           take: 1,
           select: {
             id: true,
+            productId: true,
+            variantId: true,
             quantity: true,
           },
         },
@@ -93,9 +135,45 @@ export class CartRepository {
     }
 
     return {
-      id: cart.items[0].id,
+      ...cart.items[0],
       cartId: cart.id,
-      quantity: cart.items[0].quantity,
+    };
+  }
+
+  async findCartItemByIdentifier(
+    userId: string,
+    identifier: string,
+  ): Promise<{ id: string; cartId: string; productId: string; variantId: string | null; quantity: number } | null> {
+    const cart = await this.prisma.cart.findUnique({
+      where: { userId },
+      select: {
+        id: true,
+        items: {
+          where: {
+            OR: [
+              { id: identifier },
+              { variantId: identifier },
+              { productId: identifier, variantKey: "" },
+            ],
+          },
+          take: 1,
+          select: {
+            id: true,
+            productId: true,
+            variantId: true,
+            quantity: true,
+          },
+        },
+      },
+    });
+
+    if (!cart || cart.items.length === 0) {
+      return null;
+    }
+
+    return {
+      ...cart.items[0],
+      cartId: cart.id,
     };
   }
 
@@ -103,7 +181,11 @@ export class CartRepository {
     userId: string,
     productId: string,
     quantityToAdd: number,
+    variantId?: string | null,
   ): Promise<CachedCartRecord> {
+    const normalizedVariantId = variantId ?? null;
+    const variantKey = normalizedVariantId ?? "";
+
     return this.prisma.$transaction(async (tx) => {
       const cart = await tx.cart.upsert({
         where: { userId },
@@ -114,9 +196,10 @@ export class CartRepository {
 
       await tx.cartItem.upsert({
         where: {
-          cartId_productId: {
+          cartId_productId_variantKey: {
             cartId: cart.id,
             productId,
+            variantKey,
           },
         },
         update: {
@@ -125,33 +208,24 @@ export class CartRepository {
         create: {
           cartId: cart.id,
           productId,
+          variantId: normalizedVariantId,
+          variantKey,
           quantity: quantityToAdd,
         },
       });
 
       const updated = await tx.cart.findUnique({
         where: { id: cart.id },
-        select: {
-          id: true,
-          userId: true,
-          items: {
-            orderBy: { createdAt: "asc" },
-            select: {
-              id: true,
-              productId: true,
-              quantity: true,
-            },
-          },
-        },
+        select: cartStructureSelect,
       });
 
       return updated ?? { id: cart.id, userId, items: [] };
     });
   }
 
-  async updateCartItemQuantity(
+  async updateCartItemQuantityById(
     userId: string,
-    productId: string,
+    itemId: string,
     quantity: number,
   ): Promise<CachedCartRecord | null> {
     return this.prisma.$transaction(async (tx) => {
@@ -164,7 +238,7 @@ export class CartRepository {
       }
 
       const result = await tx.cartItem.updateMany({
-        where: { cartId: cart.id, productId },
+        where: { id: itemId, cartId: cart.id },
         data: { quantity },
       });
       if (result.count === 0) {
@@ -173,25 +247,14 @@ export class CartRepository {
 
       return tx.cart.findUnique({
         where: { id: cart.id },
-        select: {
-          id: true,
-          userId: true,
-          items: {
-            orderBy: { createdAt: "asc" },
-            select: {
-              id: true,
-              productId: true,
-              quantity: true,
-            },
-          },
-        },
+        select: cartStructureSelect,
       });
     });
   }
 
-  async removeCartItem(
+  async removeCartItemById(
     userId: string,
-    productId: string,
+    itemId: string,
   ): Promise<CachedCartRecord | null> {
     return this.prisma.$transaction(async (tx) => {
       const cart = await tx.cart.findUnique({
@@ -203,7 +266,7 @@ export class CartRepository {
       }
 
       const result = await tx.cartItem.deleteMany({
-        where: { cartId: cart.id, productId },
+        where: { id: itemId, cartId: cart.id },
       });
       if (result.count === 0) {
         return null;
@@ -211,18 +274,7 @@ export class CartRepository {
 
       return tx.cart.findUnique({
         where: { id: cart.id },
-        select: {
-          id: true,
-          userId: true,
-          items: {
-            orderBy: { createdAt: "asc" },
-            select: {
-              id: true,
-              productId: true,
-              quantity: true,
-            },
-          },
-        },
+        select: cartStructureSelect,
       });
     });
   }

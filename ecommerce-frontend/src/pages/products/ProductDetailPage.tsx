@@ -27,10 +27,13 @@ export function ProductDetailPage() {
   const [quantity, setQuantity] = useState<number>(
     CART_CONSTANTS.MIN_ITEM_QUANTITY,
   );
+  const [selectedAttrValues, setSelectedAttrValues] = useState<
+    Record<string, string>
+  >({});
   const [cartError, setCartError] = useState<string | null>(null);
   const [showCartAnimation, setShowCartAnimation] = useState(false);
 
-  async function handleAddToCart(productId: string) {
+  async function handleAddToCart(productId: string, variantId?: string) {
     setCartError(null);
 
     if (!accessToken) {
@@ -46,7 +49,11 @@ export function ProductDetailPage() {
     }
 
     try {
-      await addToCart.mutateAsync({ productId, quantity });
+      await addToCart.mutateAsync({
+        productId,
+        ...(variantId ? { variantId } : {}),
+        quantity,
+      });
       setShowCartAnimation(true);
     } catch (error) {
       setCartError(toApiError(error).message);
@@ -79,25 +86,71 @@ export function ProductDetailPage() {
   }
 
   const item = product.data;
+  const activeVariants = (item.variants ?? []).filter(
+    (v) => v.status === "ACTIVE",
+  );
+  const attributeOptions = item.attributes ?? [];
+  const hasVariants = Boolean(item.hasVariants) && activeVariants.length > 0;
+
+  // Build effective selection defaulting to the default/first active variant.
+  const defaultVariant =
+    activeVariants.find((v) => v.isDefault) ?? activeVariants[0] ?? null;
+  const effectiveSelection: Record<string, string> = {};
+  if (hasVariants && defaultVariant) {
+    for (const attr of defaultVariant.attributes) {
+      effectiveSelection[attr.attributeId] =
+        selectedAttrValues[attr.attributeId] ?? attr.valueId;
+    }
+  }
+
+  const matchedVariant = hasVariants
+    ? activeVariants.find((variant) =>
+        variant.attributes.every(
+          (attr) => effectiveSelection[attr.attributeId] === attr.valueId,
+        ),
+      ) ?? null
+    : null;
+
   const isInCart =
     canAccessCart &&
-    (cartQuery.data?.items.some((cartItem) => cartItem.productId === item.id) ??
+    (cartQuery.data?.items.some((cartItem) =>
+      hasVariants
+        ? cartItem.productId === item.id &&
+          cartItem.variantId === matchedVariant?.id
+        : cartItem.productId === item.id,
+    ) ??
       false);
-  const images =
+
+  const variantImages = matchedVariant?.images ?? [];
+  const parentImages =
     item.images.length > 0
       ? item.images
       : item.primaryImage
         ? [item.primaryImage]
         : [];
+  const images = variantImages.length > 0 ? variantImages : parentImages;
   const activeImage =
     images.find((image) => image.id === selectedImageId) ??
     images.find((image) => image.isPrimary) ??
     images[0];
-  const compareAtPrice = item.compareAtPrice;
+
+  const displayedPrice = matchedVariant ? matchedVariant.price : item.price;
+  const compareAtPrice = matchedVariant
+    ? matchedVariant.compareAtPrice
+    : item.compareAtPrice;
+  const displayedSku = matchedVariant ? matchedVariant.sku : item.sku;
+  const variantStock = matchedVariant?.inventory?.availableStock ?? null;
+  const isOutOfStock =
+    hasVariants &&
+    matchedVariant !== null &&
+    variantStock !== null &&
+    variantStock <= 0;
+  const canAddVariantToCart =
+    !hasVariants || (matchedVariant !== null && !isOutOfStock);
   const hasDiscount =
     compareAtPrice !== null &&
     Number.isFinite(Number(compareAtPrice)) &&
-    Number(compareAtPrice) > Number(item.price);
+    Number(compareAtPrice) > Number(displayedPrice);
 
   return (
     <section className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -216,14 +269,107 @@ export function ProductDetailPage() {
 
           <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="text-2xl font-bold text-slate-950">
-              {formatPrice(item.price)}
+              {formatPrice(displayedPrice)}
             </span>
             {hasDiscount && compareAtPrice && (
               <span className="text-lg text-slate-400 line-through">
                 {formatPrice(compareAtPrice)}
               </span>
             )}
+            {hasVariants && matchedVariant && variantStock !== null && (
+              <span
+                className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  isOutOfStock
+                    ? "bg-rose-50 text-rose-700"
+                    : variantStock <=
+                        (matchedVariant.inventory?.lowStockThreshold ?? 10)
+                      ? "bg-amber-50 text-amber-800"
+                      : "bg-emerald-50 text-emerald-800"
+                }`}
+              >
+                {isOutOfStock ? "Out of stock" : `${variantStock} in stock`}
+              </span>
+            )}
           </div>
+
+          {hasVariants && attributeOptions.length > 0 && (
+            <div className="mt-6 space-y-4">
+              {attributeOptions.map((option) => {
+                const selectedValId = effectiveSelection[option.id];
+                const selectedVal = option.values.find(
+                  (v) => v.id === selectedValId,
+                );
+                return (
+                  <div key={option.id}>
+                    <p className="text-sm font-medium text-slate-700">
+                      {option.name}:{" "}
+                      <span className="font-semibold text-slate-950">
+                        {selectedVal?.value ?? "Select"}
+                      </span>
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {option.values.map((val) => {
+                        const isSelected = selectedValId === val.id;
+                        const existsWithSelection = activeVariants.some(
+                          (variant) =>
+                            variant.attributes.some(
+                              (a) =>
+                                a.attributeId === option.id &&
+                                a.valueId === val.id,
+                            ) &&
+                            variant.attributes.every(
+                              (a) =>
+                                a.attributeId === option.id ||
+                                !effectiveSelection[a.attributeId] ||
+                                a.valueId === effectiveSelection[a.attributeId],
+                            ),
+                        );
+                        const isColorSwatch = Boolean(val.colorHex);
+                        return (
+                          <button
+                            aria-label={`${option.name} ${val.value}`}
+                            aria-pressed={isSelected}
+                            className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition ${
+                              isSelected
+                                ? "border-emerald-900 bg-emerald-900 text-white shadow-sm"
+                                : existsWithSelection
+                                  ? "border-slate-300 bg-white text-slate-800 hover:border-emerald-700"
+                                  : "border-dashed border-slate-200 bg-slate-50 text-slate-400"
+                            }`}
+                            key={val.id}
+                            onClick={() => {
+                              setSelectedAttrValues((prev) => ({
+                                ...prev,
+                                [option.id]: val.id,
+                              }));
+                              setSelectedImageId(null);
+                              setCartError(null);
+                            }}
+                            type="button"
+                          >
+                            {isColorSwatch && val.colorHex && (
+                              <span
+                                aria-hidden="true"
+                                className="size-4 rounded-full border border-black/15"
+                                style={{ backgroundColor: val.colorHex }}
+                              />
+                            )}
+                            <span>{val.value}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+              {!matchedVariant && (
+                <p className="text-sm font-medium text-rose-700">
+                  This combination is currently unavailable. Please choose
+                  another option.
+                </p>
+              )}
+            </div>
+          )}
 
           {item.shortDescription && (
             <p className="mt-5 text-base leading-7 text-slate-700">
@@ -246,18 +392,35 @@ export function ProductDetailPage() {
                 ) : (
                   <>
                     <CartQuantityControl
-                      disabled={addToCart.isPending}
+                      disabled={addToCart.isPending || !canAddVariantToCart}
                       itemName={item.name}
+                      maxQuantity={
+                        variantStock !== null && variantStock > 0
+                          ? Math.min(
+                              CART_CONSTANTS.MAX_ITEM_QUANTITY,
+                              variantStock,
+                            )
+                          : CART_CONSTANTS.MAX_ITEM_QUANTITY
+                      }
                       onChange={setQuantity}
                       quantity={quantity}
                     />
                     <Button
+                      disabled={!canAddVariantToCart}
                       loading={addToCart.isPending}
-                      onClick={() => void handleAddToCart(item.id)}
+                      onClick={() =>
+                        void handleAddToCart(item.id, matchedVariant?.id)
+                      }
                       size="md"
                     >
                       <ShoppingCart aria-hidden="true" className="size-4" />
-                      <span>Add to Cart</span>
+                      <span>
+                        {isOutOfStock
+                          ? "Out of Stock"
+                          : !matchedVariant && hasVariants
+                            ? "Unavailable"
+                            : "Add to Cart"}
+                      </span>
                     </Button>
                   </>
                 )}
@@ -277,6 +440,12 @@ export function ProductDetailPage() {
                 <dt className="text-slate-500">Category</dt>
                 <dd className="mt-1 font-medium text-slate-900">
                   {item.category.name}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">SKU</dt>
+                <dd className="mt-1 font-mono font-medium text-slate-900">
+                  {displayedSku}
                 </dd>
               </div>
             </dl>

@@ -41,6 +41,14 @@ export const inventoryProductParamsSchema = z.object({
     .max(VALIDATION_LIMITS.ID_MAX_LENGTH),
 });
 
+export const inventoryVariantParamsSchema = z.object({
+  variantId: z
+    .string()
+    .trim()
+    .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
+    .max(VALIDATION_LIMITS.ID_MAX_LENGTH),
+});
+
 export const listInventorySchema = z
   .object({
     ...paginationFields,
@@ -138,6 +146,12 @@ export const listInventoryTransactionsSchema = z
       .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
       .max(VALIDATION_LIMITS.ID_MAX_LENGTH)
       .optional(),
+    variantId: z
+      .string()
+      .trim()
+      .min(VALIDATION_LIMITS.NON_EMPTY_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.ID_MAX_LENGTH)
+      .optional(),
     type: z.nativeEnum(InventoryTransactionType).optional(),
     adminId: z
       .string()
@@ -168,6 +182,7 @@ export const productHistoryQuerySchema = z
   .superRefine(validateDateRange);
 
 export type InventoryProductParams = z.infer<typeof inventoryProductParamsSchema>;
+export type InventoryVariantParams = z.infer<typeof inventoryVariantParamsSchema>;
 export type ListInventoryInput = z.infer<typeof listInventorySchema>;
 export type LowStockInventoryInput = z.infer<typeof lowStockInventorySchema>;
 export type AddStockInput = z.infer<typeof addStockSchema>;

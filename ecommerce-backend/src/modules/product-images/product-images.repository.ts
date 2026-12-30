@@ -182,10 +182,23 @@ export class ProductImageRepository {
         await this.updatePositions(tx, orderedIds);
       }
 
+      if (data.variantId) {
+        const variant = await tx.productVariant.findFirst({
+          where: { id: data.variantId, productId: beforeLock.productId },
+          select: { id: true },
+        });
+        if (!variant) {
+          throw new ProductImageOwnershipError();
+        }
+      }
+
       return tx.productImage.update({
         where: { id: imageId },
         data: {
           ...(data.altText !== undefined ? { altText: data.altText } : {}),
+          ...(data.variantId !== undefined
+            ? { variantId: data.variantId }
+            : {}),
         },
         select: productImageSelect,
       });

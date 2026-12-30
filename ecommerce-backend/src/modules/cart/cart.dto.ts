@@ -6,9 +6,18 @@ export type CartItemAvailabilityStatus =
   | "INSUFFICIENT_STOCK"
   | "UNAVAILABLE";
 
+export interface CartVariantAttributeDTO {
+  attributeId: string;
+  attributeName: string;
+  valueId: string;
+  value: string;
+  colorHex: string | null;
+}
+
 export interface CachedCartItemRecord {
   id: string;
   productId: string;
+  variantId?: string | null;
   quantity: number;
 }
 
@@ -18,16 +27,22 @@ export interface CachedCartRecord {
   items: CachedCartItemRecord[];
 }
 
-export interface CartProductRecord {
+export interface CartProductVariantRecord {
   id: string;
-  name: string;
-  slug: string;
   sku: string;
   price: Prisma.Decimal;
   status: string;
-  category: {
-    isActive: boolean;
-  };
+  attributes: Array<{
+    attribute: {
+      id: string;
+      name: string;
+    };
+    attributeValue: {
+      id: string;
+      value: string;
+      colorHex: string | null;
+    };
+  }>;
   images: Array<{
     imageUrl: string;
   }>;
@@ -36,12 +51,35 @@ export interface CartProductRecord {
   } | null;
 }
 
+export interface CartProductRecord {
+  id: string;
+  name: string;
+  slug: string;
+  sku: string;
+  price: Prisma.Decimal;
+  status: string;
+  hasVariants: boolean;
+  category: {
+    isActive: boolean;
+  };
+  images: Array<{
+    imageUrl: string;
+  }>;
+  inventory: Array<{
+    availableStock: number;
+  }>;
+  variants: CartProductVariantRecord[];
+}
+
 export interface CartItemResponseDTO {
   id: string;
   productId: string;
+  variantId: string | null;
   productName: string;
   slug: string;
   sku: string;
+  variantLabel: string | null;
+  variantAttributes: CartVariantAttributeDTO[];
   imageUrl: string | null;
   unitPrice: string;
   quantity: number;
@@ -94,14 +132,18 @@ export function toCartResponseDTO(
 
   const items: CartItemResponseDTO[] = cart.items.map((item) => {
     const product = productMap.get(item.productId);
+    const variantId = item.variantId ?? null;
     if (!product) {
       totalItems += item.quantity;
       return {
         id: item.id,
         productId: item.productId,
+        variantId,
         productName: "Unavailable Product",
         slug: "",
         sku: "",
+        variantLabel: null,
+        variantAttributes: [],
         imageUrl: null,
         unitPrice: "0.00",
         quantity: item.quantity,
@@ -112,9 +154,37 @@ export function toCartResponseDTO(
       };
     }
 
+    const variant = variantId
+      ? product.variants.find((v) => v.id === variantId) ?? null
+      : null;
+
+    const variantAttributes: CartVariantAttributeDTO[] = variant
+      ? variant.attributes.map((attr) => ({
+          attributeId: attr.attribute.id,
+          attributeName: attr.attribute.name,
+          valueId: attr.attributeValue.id,
+          value: attr.attributeValue.value,
+          colorHex: attr.attributeValue.colorHex,
+        }))
+      : [];
+    const variantLabel =
+      variantAttributes.length > 0
+        ? variantAttributes.map((a) => a.value).join(" / ")
+        : null;
+
+    const isMissingRequiredVariant =
+      (variantId !== null && !variant) ||
+      (product.hasVariants && !variantId);
+
     const isActiveProduct =
-      product.status === "ACTIVE" && product.category.isActive;
-    const availableStock = product.inventory?.availableStock ?? null;
+      product.status === "ACTIVE" &&
+      product.category.isActive &&
+      (!variant || variant.status === "ACTIVE") &&
+      !isMissingRequiredVariant;
+
+    const availableStock = variant
+      ? variant.inventory?.availableStock ?? null
+      : product.inventory[0]?.availableStock ?? null;
 
     let availabilityStatus: CartItemAvailabilityStatus = "AVAILABLE";
     if (!isActiveProduct) {
@@ -125,7 +195,8 @@ export function toCartResponseDTO(
       availabilityStatus = "INSUFFICIENT_STOCK";
     }
 
-    const unitPriceCents = decimalToCents(product.price);
+    const priceSource = variant ? variant.price : product.price;
+    const unitPriceCents = decimalToCents(priceSource);
     const subtotalCents = unitPriceCents * BigInt(item.quantity);
     totalItems += item.quantity;
     totalCents += subtotalCents;
@@ -133,10 +204,14 @@ export function toCartResponseDTO(
     return {
       id: item.id,
       productId: product.id,
+      variantId,
       productName: product.name,
       slug: product.slug,
-      sku: product.sku,
-      imageUrl: product.images[0]?.imageUrl ?? null,
+      sku: variant ? variant.sku : product.sku,
+      variantLabel,
+      variantAttributes,
+      imageUrl:
+        variant?.images[0]?.imageUrl ?? product.images[0]?.imageUrl ?? null,
       unitPrice: centsToDecimalString(unitPriceCents),
       quantity: item.quantity,
       subtotal: centsToDecimalString(subtotalCents),

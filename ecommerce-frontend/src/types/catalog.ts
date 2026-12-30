@@ -1,3 +1,8 @@
+import type {
+  CustomerAttributeOption,
+  ProductVariant,
+} from "./variant";
+
 export interface PaginatedResponse<T> {
   data: T[];
   pagination: {
@@ -32,6 +37,7 @@ export interface ProductImageSummary {
   altText: string | null;
   isPrimary: boolean;
   position: number;
+  variantId?: string | null;
 }
 
 export interface ProductImage extends ProductImageSummary {
@@ -63,12 +69,15 @@ export interface ProductListItem {
   primaryImage: ProductImageSummary | null;
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
   isFeatured: boolean;
+  hasVariants?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface ProductDetail extends ProductListItem {
   images: ProductImageSummary[];
+  attributes?: CustomerAttributeOption[];
+  variants?: ProductVariant[];
 }
 
 export type ProductStatus = ProductListItem["status"];

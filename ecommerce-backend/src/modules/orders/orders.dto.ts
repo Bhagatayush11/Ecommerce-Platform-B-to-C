@@ -26,12 +26,22 @@ export interface OrderAddressSnapshotDTO {
   postalCode: string;
 }
 
+export interface OrderItemVariantAttributeDTO {
+  attributeId: string;
+  attributeName: string;
+  valueId: string;
+  value: string;
+  colorHex: string | null;
+}
+
 export interface OrderItemDTO {
   id: string;
   productId: string;
+  variantId: string | null;
   productName: string;
   productImage: string | null;
   sku: string | null;
+  variantAttributes: OrderItemVariantAttributeDTO[] | null;
   unitPrice: string;
   quantity: number;
   subtotal: string;
@@ -155,9 +165,13 @@ export function toOrderSummaryDTO(record: OrderSummaryRecord): OrderSummaryDTO {
     items: record.items.map((item) => ({
       id: item.id,
       productId: item.productId,
+      variantId: item.variantId ?? null,
       productName: item.productName,
       productImage: item.productImage,
       sku: item.sku,
+      variantAttributes: Array.isArray(item.variantAttributes)
+        ? (item.variantAttributes as unknown as OrderItemVariantAttributeDTO[])
+        : null,
       unitPrice: item.unitPrice.toFixed(2),
       quantity: item.quantity,
       subtotal: item.subtotal.toFixed(2),

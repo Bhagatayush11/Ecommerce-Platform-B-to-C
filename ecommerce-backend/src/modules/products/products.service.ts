@@ -359,8 +359,8 @@ export class ProductService {
         ? [CACHE_KEYS.products.slug(oldSlug)]
         : []),
     );
-    await invalidateCachePattern("products:v2:list:*");
-    await invalidateCachePattern("products:v2:featured:*");
+    await invalidateCachePattern("products:v3:list:*");
+    await invalidateCachePattern("products:v3:featured:*");
     logger.info(
       { event: "product.cache.invalidated", productId: product.id },
       "Product cache invalidated successfully",
