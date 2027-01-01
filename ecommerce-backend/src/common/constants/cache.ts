@@ -60,4 +60,17 @@ export const CACHE_KEYS = {
     adminList: (queryHash = "default") => `payments:admin:list:${queryHash}`,
     adminListPattern: "payments:admin:list:*",
   },
+  verification: {
+    otp: (channel: string, userId: string) => `otp:v1:${channel}:${userId}`,
+    cooldown: (channel: string, userId: string) =>
+      `otp:v1:cooldown:${channel}:${userId}`,
+    rateLimitDestination: (channel: string, destinationHash: string) =>
+      `otp:v1:rl:dest:${channel}:${destinationHash}`,
+    rateLimitUser: (channel: string, userId: string) =>
+      `otp:v1:rl:user:${channel}:${userId}`,
+    rateLimitIp: (channel: string, ipHash: string) =>
+      `otp:v1:rl:ip:${channel}:${ipHash}`,
+    lock: (channel: string, userId: string) =>
+      `otp:v1:lock:${channel}:${userId}`,
+  },
 } as const;

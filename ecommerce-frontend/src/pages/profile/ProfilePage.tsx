@@ -2,6 +2,8 @@ import { MapPin, Pencil, Plus, ShieldCheck, Trash2, UserRound } from "lucide-rea
 import { useCallback, useEffect, useState } from "react";
 import { AddressForm } from "../../components/forms/AddressForm";
 import { ProfileForm } from "../../components/forms/ProfileForm";
+import { EmailVerification } from "../../components/auth/EmailVerification";
+import { PhoneVerification } from "../../components/auth/PhoneVerification";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorMessage } from "../../components/common/ErrorMessage";
@@ -253,6 +255,38 @@ export function ProfilePage() {
             </p>
           </div>
           <ProfileForm onSave={saveProfile} user={user} />
+        </section>
+
+        <section
+          aria-labelledby="verification-heading"
+          className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-8"
+        >
+          <div className="mb-6">
+            <h2
+              className="text-xl font-semibold tracking-tight text-slate-950"
+              id="verification-heading"
+            >
+              Contact verification
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Verify your email address and phone number independently using a
+              one-time code.
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <EmailVerification
+              email={user.email}
+              isVerified={Boolean(user.emailVerified || user.emailVerifiedAt)}
+              verifiedAt={user.emailVerifiedAt}
+              onVerified={(message) => setToastMessage(message)}
+            />
+            <PhoneVerification
+              phone={user.phone}
+              isVerified={Boolean(user.phoneVerified || user.phoneVerifiedAt)}
+              verifiedAt={user.phoneVerifiedAt}
+              onVerified={(message) => setToastMessage(message)}
+            />
+          </div>
         </section>
 
         {!isAdmin && (

@@ -44,5 +44,24 @@ export const registerSchema = z
     path: ["confirmPassword"],
   });
 
+export const otpSchema = z.object({
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{4,10}$/, "Enter the numeric verification code."),
+});
+
+export const phoneVerificationSchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .min(10, "Enter a valid phone number with at least 10 digits.")
+    .max(20, "Phone number is too long."),
+});
+
 export type LoginFormValues = z.infer<typeof loginSchema>;
 export type RegisterFormValues = z.infer<typeof registerSchema>;
+export type OtpFormValues = z.infer<typeof otpSchema>;
+export type PhoneVerificationFormValues = z.infer<
+  typeof phoneVerificationSchema
+>;

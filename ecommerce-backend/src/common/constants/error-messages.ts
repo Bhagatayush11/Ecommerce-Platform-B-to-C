@@ -251,3 +251,40 @@ export const PRODUCT_VARIANT_ERROR_MESSAGES = {
 export const SERVER_ERROR_MESSAGES = {
   INTERNAL_ERROR: "Internal server error.",
 } as const;
+
+export const VERIFICATION_ERROR_MESSAGES = {
+  INVALID_OR_EXPIRED_OTP: "The verification code is invalid or has expired.",
+  OTP_EXPIRED: "The verification code has expired. Please request a new one.",
+  MAX_ATTEMPTS_EXCEEDED:
+    "Maximum verification attempts exceeded. Please request a new code.",
+  RESEND_COOLDOWN:
+    "Please wait before requesting another verification code.",
+  RATE_LIMIT_EXCEEDED:
+    "Too many verification requests. Please try again later.",
+  CONCURRENT_REQUEST:
+    "A verification request is already in progress. Please try again.",
+  EMAIL_ALREADY_VERIFIED: "Your email address is already verified.",
+  PHONE_ALREADY_VERIFIED: "Your phone number is already verified.",
+  PHONE_REQUIRED: "Please provide a valid phone number to verify.",
+  PHONE_INVALID: "Please enter a valid international phone number.",
+  PHONE_ALREADY_IN_USE:
+    "This phone number is already associated with another account.",
+  EMAIL_ALREADY_IN_USE:
+    "This email address is already associated with another account.",
+  REDIS_UNAVAILABLE:
+    "Verification service is temporarily unavailable. Please try again later.",
+  EMAIL_PROVIDER_NOT_CONFIGURED:
+    "Email delivery service is not configured. Please contact support.",
+  EMAIL_DELIVERY_FAILED:
+    "Failed to send verification email. Please try again later.",
+  SMS_PROVIDER_NOT_CONFIGURED:
+    "SMS delivery service is not configured. Please contact support.",
+  SMS_DELIVERY_FAILED:
+    "Failed to send verification SMS. Please try again later.",
+  EMAIL_VERIFICATION_REQUIRED:
+    "Please verify your email address before continuing.",
+  PHONE_VERIFICATION_REQUIRED:
+    "Please verify your phone number before continuing.",
+  EMAIL_AND_PHONE_VERIFICATION_REQUIRED:
+    "Please verify both your email address and phone number before continuing.",
+} as const;

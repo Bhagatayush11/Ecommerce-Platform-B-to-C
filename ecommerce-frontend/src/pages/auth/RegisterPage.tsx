@@ -5,13 +5,15 @@ import { useForm } from "react-hook-form";
 import { Button } from "../../components/common/Button";
 import { ErrorMessage } from "../../components/common/ErrorMessage";
 import { TextInput } from "../../components/common/TextInput";
+import { EmailVerification } from "../../components/auth/EmailVerification";
+import { PhoneVerification } from "../../components/auth/PhoneVerification";
 import {
   registerSchema,
   type RegisterFormValues,
 } from "../../schemas/auth.schema";
 import { authService } from "../../services/auth.service";
 import { useAuthStore } from "../../store/auth.store";
-import type { RegisterRequest } from "../../types/auth";
+import type { AuthUser, RegisterRequest } from "../../types/auth";
 import { toApiError } from "../../utils/api-error";
 import { AuthPageShell } from "./AuthPageShell";
 
@@ -20,6 +22,7 @@ export function RegisterPage() {
   const currentUser = useAuthStore((state) => state.user);
   const setSession = useAuthStore((state) => state.setSession);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [registeredUser, setRegisteredUser] = useState<AuthUser | null>(null);
   const navigate = useNavigate();
   const {
     formState: { errors, isSubmitting },
@@ -37,7 +40,7 @@ export function RegisterPage() {
     },
   });
 
-  if (accessToken) {
+  if (accessToken && !registeredUser) {
     const isAdmin =
       currentUser?.roles?.some(({ role }) => role.name === "ADMIN") ?? false;
     return <Navigate replace to={isAdmin ? "/dashboard" : "/"} />;
@@ -56,10 +59,52 @@ export function RegisterPage() {
     try {
       const session = await authService.register(payload);
       setSession(session);
-      navigate("/", { replace: true });
+      setRegisteredUser(session.user);
     } catch (error) {
       setApiError(toApiError(error).message);
     }
+  }
+
+  if (registeredUser) {
+    const activeUser = currentUser ?? registeredUser;
+    const isEmailVerified = Boolean(
+      activeUser.emailVerified || activeUser.emailVerifiedAt,
+    );
+    const isPhoneVerified = Boolean(
+      activeUser.phoneVerified || activeUser.phoneVerifiedAt,
+    );
+
+    return (
+      <AuthPageShell
+        description="Verify your contact details to secure your account. You can also complete this later from your profile."
+        eyebrow="Account Created"
+        title="Verify your account"
+      >
+        <div className="grid gap-4">
+          <EmailVerification
+            email={activeUser.email}
+            isVerified={isEmailVerified}
+            verifiedAt={activeUser.emailVerifiedAt}
+            autoSent={!isEmailVerified}
+          />
+          {activeUser.phone && (
+            <PhoneVerification
+              phone={activeUser.phone}
+              isVerified={isPhoneVerified}
+              verifiedAt={activeUser.phoneVerifiedAt}
+            />
+          )}
+          <Button
+            className="mt-2 w-full"
+            onClick={() => navigate("/", { replace: true })}
+            type="button"
+            variant={isEmailVerified ? "primary" : "secondary"}
+          >
+            {isEmailVerified ? "Continue to store" : "Verify later & continue"}
+          </Button>
+        </div>
+      </AuthPageShell>
+    );
   }
 
   return (

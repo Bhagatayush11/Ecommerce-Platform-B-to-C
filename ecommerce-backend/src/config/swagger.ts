@@ -768,6 +768,205 @@ export const swaggerDocument: OpenAPIV3.Document = {
         },
       },
     },
+    "/auth/email/send-verification": {
+      post: {
+        tags: ["Auth"],
+        operationId: "sendEmailVerification",
+        summary: "Send email verification OTP",
+        description:
+          "Generates a cryptographically secure numeric OTP, stores only its HMAC hash in Redis/MySQL, invalidates any prior pending OTP, and sends it to the authenticated user's email address. Subject to resend cooldown and rate limits.",
+        security: bearerSecurity,
+        responses: {
+          "200": {
+            description: "Verification OTP issued.",
+            content: {
+              "application/json": { schema: ref("SendVerificationResponse") },
+            },
+          },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "429": {
+            description: "Resend cooldown active or rate limit exceeded.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+          "503": {
+            description: "Redis or email provider unavailable.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+        },
+      },
+    },
+    "/auth/email/resend-verification": {
+      post: {
+        tags: ["Auth"],
+        operationId: "resendEmailVerification",
+        summary: "Resend email verification OTP",
+        description:
+          "Invalidates the previous pending email OTP and issues a new one when the resend cooldown has elapsed.",
+        security: bearerSecurity,
+        responses: {
+          "200": {
+            description: "New verification OTP issued.",
+            content: {
+              "application/json": { schema: ref("SendVerificationResponse") },
+            },
+          },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "429": {
+            description: "Resend cooldown active or rate limit exceeded.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+          "503": {
+            description: "Redis or email provider unavailable.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+        },
+      },
+    },
+    "/auth/email/verify": {
+      post: {
+        tags: ["Auth"],
+        operationId: "verifyEmailOtp",
+        summary: "Verify email OTP",
+        description:
+          "Validates the OTP in constant time, enforces max attempt limits, prevents OTP reuse, and marks the authenticated user's email as verified.",
+        security: bearerSecurity,
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": { schema: ref("VerifyOtpRequest") },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Email verified successfully.",
+            content: {
+              "application/json": { schema: ref("VerifyOtpResponse") },
+            },
+          },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "429": {
+            description: "Maximum verification attempts exceeded.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+          "503": {
+            description: "Redis unavailable.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+        },
+      },
+    },
+    "/auth/phone/send-verification": {
+      post: {
+        tags: ["Auth"],
+        operationId: "sendPhoneVerification",
+        summary: "Send phone verification OTP",
+        description:
+          "Normalizes the phone number to E.164 format, verifies it is not owned by another account, invalidates any prior pending phone OTP, and sends an OTP via the configured SMS provider adapter.",
+        security: bearerSecurity,
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: ref("SendPhoneVerificationRequest"),
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Verification OTP issued.",
+            content: {
+              "application/json": { schema: ref("SendVerificationResponse") },
+            },
+          },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "409": responseRef("Conflict"),
+          "429": {
+            description: "Resend cooldown active or rate limit exceeded.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+          "503": {
+            description: "Redis or SMS provider unavailable.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+        },
+      },
+    },
+    "/auth/phone/resend-verification": {
+      post: {
+        tags: ["Auth"],
+        operationId: "resendPhoneVerification",
+        summary: "Resend phone verification OTP",
+        description:
+          "Invalidates the previous pending phone OTP and issues a new one when the resend cooldown has elapsed.",
+        security: bearerSecurity,
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: ref("SendPhoneVerificationRequest"),
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "New verification OTP issued.",
+            content: {
+              "application/json": { schema: ref("SendVerificationResponse") },
+            },
+          },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "409": responseRef("Conflict"),
+          "429": {
+            description: "Resend cooldown active or rate limit exceeded.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+          "503": {
+            description: "Redis or SMS provider unavailable.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+        },
+      },
+    },
+    "/auth/phone/verify": {
+      post: {
+        tags: ["Auth"],
+        operationId: "verifyPhoneOtp",
+        summary: "Verify phone OTP",
+        description:
+          "Validates the SMS OTP in constant time, enforces max attempt limits, prevents OTP reuse, and marks the authenticated user's normalized phone number as verified.",
+        security: bearerSecurity,
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": { schema: ref("VerifyOtpRequest") },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Phone number verified successfully.",
+            content: {
+              "application/json": { schema: ref("VerifyOtpResponse") },
+            },
+          },
+          "400": responseRef("BadRequest"),
+          "401": responseRef("Unauthorized"),
+          "409": responseRef("Conflict"),
+          "429": {
+            description: "Maximum verification attempts exceeded.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+          "503": {
+            description: "Redis unavailable.",
+            content: { "application/json": { schema: ref("ApiError") } },
+          },
+        },
+      },
+    },
     "/categories": {
       get: {
         tags: ["Categories"],
@@ -2192,7 +2391,9 @@ export const swaggerDocument: OpenAPIV3.Document = {
           "email",
           "phone",
           "status",
+          "emailVerified",
           "emailVerifiedAt",
+          "phoneVerified",
           "phoneVerifiedAt",
           "avatarUrl",
           "createdAt",
@@ -2220,11 +2421,13 @@ export const swaggerDocument: OpenAPIV3.Document = {
             maxLength: VALIDATION_LIMITS.PHONE_MAX_LENGTH,
           },
           status: ref("UserStatus"),
+          emailVerified: { type: "boolean" },
           emailVerifiedAt: {
             type: "string",
             format: "date-time",
             nullable: true,
           },
+          phoneVerified: { type: "boolean" },
           phoneVerifiedAt: {
             type: "string",
             format: "date-time",
@@ -2238,6 +2441,58 @@ export const swaggerDocument: OpenAPIV3.Document = {
           },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      VerifyOtpRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["otp"],
+        properties: {
+          otp: {
+            type: "string",
+            pattern: "^\\d{4,10}$",
+            example: "482913",
+          },
+        },
+      },
+      SendPhoneVerificationRequest: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          phone: {
+            type: "string",
+            minLength: VALIDATION_LIMITS.PHONE_MIN_LENGTH,
+            maxLength: VALIDATION_LIMITS.PHONE_MAX_LENGTH,
+            example: "+919876543210",
+          },
+        },
+      },
+      SendVerificationResponse: {
+        type: "object",
+        required: [
+          "channel",
+          "maskedDestination",
+          "expiresInSeconds",
+          "resendCooldownSeconds",
+          "message",
+        ],
+        properties: {
+          channel: { type: "string", enum: ["EMAIL", "PHONE"] },
+          maskedDestination: { type: "string", example: "aa***@example.com" },
+          expiresInSeconds: { type: "integer", example: 600 },
+          resendCooldownSeconds: { type: "integer", example: 60 },
+          message: { type: "string" },
+        },
+      },
+      VerifyOtpResponse: {
+        type: "object",
+        required: ["channel", "verified", "verifiedAt", "message", "user"],
+        properties: {
+          channel: { type: "string", enum: ["EMAIL", "PHONE"] },
+          verified: { type: "boolean", example: true },
+          verifiedAt: { type: "string", format: "date-time" },
+          message: { type: "string" },
+          user: ref("User"),
         },
       },
       Permission: {

@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { PrismaClient } from "../../../generated/prisma";
+import { env } from "../../config/env";
 import { PERMISSIONS, ROLES } from "../../common/constants";
 import { createAuthenticateMiddleware } from "../../common/middleware/authenticate";
 import { authorize, authorizeRole } from "../../common/middleware/authorize";
+import { createRequireVerificationMiddleware } from "../../common/middleware/require-verification";
 import {
   validateBody,
   validateParams,
@@ -113,11 +115,17 @@ export function createPaymentsRouter(prisma: PrismaClient) {
   // Public provider discovery endpoint (exposes only non-secret public metadata)
   router.get("/providers", controller.listAvailableProviders);
 
+  const requirePaymentVerification = createRequireVerificationMiddleware(
+    env.PAYMENT_VERIFICATION_POLICY,
+    (userId) => users.getVerificationState(userId),
+  );
+
   // Customer payment endpoints
   router.post(
     "/",
     authenticate,
     authorizeRole(ROLES.USER),
+    requirePaymentVerification,
     validateBody(createPaymentSchema),
     controller.createPayment,
   );
@@ -139,6 +147,7 @@ export function createPaymentsRouter(prisma: PrismaClient) {
     "/:paymentId/verify",
     authenticate,
     authorizeRole(ROLES.USER),
+    requirePaymentVerification,
     validateParams(paymentParamsSchema),
     validateBody(verifyPaymentSchema),
     controller.verifyPayment,

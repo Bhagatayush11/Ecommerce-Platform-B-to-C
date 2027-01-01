@@ -25,6 +25,19 @@ enum AuthTokenType {
   REFRESH_TOKEN
 }
 
+enum VerificationChannel {
+  EMAIL
+  PHONE
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  EXPIRED
+  FAILED
+  SUPERSEDED
+}
+
 enum ProductStatus {
   DRAFT
   ACTIVE
@@ -126,14 +139,18 @@ model User {
   passwordHash    String     @map("password_hash") @db.VarChar(255)
   status          UserStatus @default(ACTIVE)
   emailHash       String     @map("email_hash") @db.VarChar(255)
+  emailVerified   Boolean    @default(false) @map("email_verified")
   emailVerifiedAt DateTime?  @map("email_verified_at")
   phoneHash       String     @map("phone_hash") @db.VarChar(255)
+  phoneVerified   Boolean    @default(false) @map("phone_verified")
   phoneVerifiedAt DateTime?  @map("phone_verified_at")
   avatarUrl       String?    @map("avatar_url") @db.VarChar(500)
 
   roles                 UserRole[]
   addresses             Address[]
   authTokens            AuthToken[]
+  verificationRecords   VerificationRecord[]
+  userAuditLogs         UserAuditLog[]
   inventoryTransactions InventoryTransaction[]
   cart                  Cart?
   orders                Order[]
@@ -843,4 +860,44 @@ model BulkImportAuditLog {
   @@index([actorId, createdAt])
   @@index([action])
   @@map("bulk_import_audit_logs")
+}
+
+model VerificationRecord {
+  id          String              @id @default(cuid()) @db.VarChar(30)
+  userId      String              @map("user_id") @db.VarChar(30)
+  type        VerificationChannel
+  destination String              @db.VarChar(191)
+  otpHash     String              @map("otp_hash") @db.VarChar(255)
+  status      VerificationStatus  @default(PENDING)
+  attempts    Int                 @default(0) @db.UnsignedInt
+  maxAttempts Int                 @default(5) @map("max_attempts") @db.UnsignedInt
+  expiresAt   DateTime            @map("expires_at")
+  verifiedAt  DateTime?           @map("verified_at")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, status])
+  @@index([destination, type, status])
+  @@index([expiresAt])
+  @@map("verification_records")
+}
+
+model UserAuditLog {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  userId    String?  @map("user_id") @db.VarChar(30)
+  action    String   @db.VarChar(100)
+  channel   String?  @db.VarChar(20)
+  outcome   String   @db.VarChar(30)
+  ipAddress String?  @map("ip_address") @db.VarChar(45)
+  userAgent String?  @map("user_agent") @db.VarChar(500)
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@map("user_audit_logs")
 }

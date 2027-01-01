@@ -24,7 +24,9 @@ export interface AdminUserDTO {
   email: string;
   phone: string | null;
   status: UserStatus;
+  emailVerified: boolean;
   emailVerifiedAt: Date | null;
+  phoneVerified: boolean;
   phoneVerifiedAt: Date | null;
   avatarUrl: string | null;
   createdAt: Date;
@@ -46,7 +48,12 @@ export interface AdminUserDetailsDTO extends AdminUserDTO {
   addresses: AddressResponseDTO[];
 }
 
-type AdminSource = Omit<AdminUserDTO, "roles"> & {
+type AdminSource = Omit<
+  AdminUserDTO,
+  "roles" | "emailVerified" | "phoneVerified"
+> & {
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
   roles: {
     assignedAt: Date;
     role: {
@@ -79,7 +86,9 @@ export function toAdminUserDTO(user: AdminSource): AdminUserDTO {
     email: user.email,
     phone: user.phone,
     status: user.status,
+    emailVerified: Boolean(user.emailVerified ?? user.emailVerifiedAt),
     emailVerifiedAt: user.emailVerifiedAt,
+    phoneVerified: Boolean(user.phoneVerified ?? user.phoneVerifiedAt),
     phoneVerifiedAt: user.phoneVerifiedAt,
     avatarUrl: user.avatarUrl,
     createdAt: user.createdAt,

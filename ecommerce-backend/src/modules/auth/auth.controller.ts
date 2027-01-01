@@ -8,8 +8,11 @@ import {
   LoginInput,
   RefreshTokenInput,
   RegisterInput,
+  SendPhoneVerificationInput,
+  VerifyOtpInput,
 } from "./auth.validation";
 import { AuthRequestMetadata } from "./auth.types";
+import type { VerificationService } from "./verification.service";
 import {
   AuthSessionDTO,
   toAuthSessionResponseDTO,
@@ -71,7 +74,24 @@ function clearCookieForUnauthorizedError(res: Response, error: unknown) {
 }
 
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly verification?: VerificationService,
+  ) {}
+
+  private getAuthenticatedUserId(req: Request): string {
+    if (!req.user?.id) {
+      throw unauthorized(AUTH_ERROR_MESSAGES.AUTHENTICATION_REQUIRED);
+    }
+    return req.user.id;
+  }
+
+  private getVerificationService(): VerificationService {
+    if (!this.verification) {
+      throw new Error("VerificationService is not configured");
+    }
+    return this.verification;
+  }
 
   private getRequestMetadata(req: Request): AuthRequestMetadata {
     return {
@@ -132,6 +152,72 @@ export class AuthController {
       res.status(HTTP_STATUS.NO_CONTENT).send();
     } catch (error) {
       clearCookieForUnauthorizedError(res, error);
+      next(error);
+    }
+  };
+
+  sendEmailVerification = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const result = await this.getVerificationService().sendEmailVerification(
+        this.getAuthenticatedUserId(req),
+        this.getRequestMetadata(req),
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.status(HTTP_STATUS.OK).json(result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  verifyEmail = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { otp } = req.body as VerifyOtpInput;
+      const result = await this.getVerificationService().verifyEmailOtp(
+        this.getAuthenticatedUserId(req),
+        otp,
+        this.getRequestMetadata(req),
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.status(HTTP_STATUS.OK).json(result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  sendPhoneVerification = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => {
+    try {
+      const { phone } = req.body as SendPhoneVerificationInput;
+      const result = await this.getVerificationService().sendPhoneVerification(
+        this.getAuthenticatedUserId(req),
+        phone,
+        this.getRequestMetadata(req),
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.status(HTTP_STATUS.OK).json(result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  verifyPhone = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { otp } = req.body as VerifyOtpInput;
+      const result = await this.getVerificationService().verifyPhoneOtp(
+        this.getAuthenticatedUserId(req),
+        otp,
+        this.getRequestMetadata(req),
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.status(HTTP_STATUS.OK).json(result);
+    } catch (error) {
       next(error);
     }
   };

@@ -139,3 +139,12 @@ export const PRODUCT_VARIANT_SUCCESS_MESSAGES = {
 export const ADMIN_SUCCESS_MESSAGES = {
   OPERATION_COMPLETED: "Administrative operation completed successfully.",
 } as const;
+
+export const VERIFICATION_SUCCESS_MESSAGES = {
+  EMAIL_OTP_SENT:
+    "If the account is eligible, a verification code has been sent to your email address.",
+  EMAIL_VERIFIED: "Email address verified successfully.",
+  PHONE_OTP_SENT:
+    "A verification code has been sent to your phone number.",
+  PHONE_VERIFIED: "Phone number verified successfully.",
+} as const;

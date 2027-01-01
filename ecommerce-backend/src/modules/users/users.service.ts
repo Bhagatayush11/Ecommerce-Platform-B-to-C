@@ -1,5 +1,7 @@
 import { Prisma, UserStatus } from "../../../generated/prisma";
+import { env } from "../../config/env";
 import { hashIdentifier } from "../../common/utils/hash";
+import { normalizePhoneNumber } from "../../common/utils/phone";
 import {
   CompleteUserDTO,
   UserResponseDTO,
@@ -83,6 +85,17 @@ export class UserService {
     };
   }
 
+  async getVerificationState(id: string) {
+    const user = await this.users.findById(id);
+    if (!user || user.status !== UserStatus.ACTIVE) {
+      throw unauthorized(AUTH_ERROR_MESSAGES.AUTHENTICATION_REQUIRED);
+    }
+    return {
+      emailVerified: Boolean(user.emailVerified || user.emailVerifiedAt),
+      phoneVerified: Boolean(user.phoneVerified || user.phoneVerifiedAt),
+    };
+  }
+
   async findById(id: string) {
     const user = await this.users.findById(id);
     return user ? toUserResponseDTO(user) : null;
@@ -111,13 +124,29 @@ export class UserService {
     const updateData: Prisma.UserUpdateInput = {
       ...data,
     };
+    let phoneChanged = false;
     if (data.phone !== undefined) {
-      updateData.phoneHash = data.phone ? hashIdentifier(data.phone) : "";
+      const normalizedPhone = data.phone
+        ? normalizePhoneNumber(data.phone, env.DEFAULT_PHONE_COUNTRY_CODE)
+        : null;
+      updateData.phone = normalizedPhone;
+      updateData.phoneHash = normalizedPhone
+        ? hashIdentifier(normalizedPhone)
+        : "";
+      if (normalizedPhone !== user.phone) {
+        phoneChanged = true;
+        updateData.phoneVerified = false;
+        updateData.phoneVerifiedAt = null;
+      }
     }
     const updatedUser = await this.users.updateProfile(user.id, updateData);
     await invalidateCacheKeys(CACHE_KEYS.users.profile(user.id));
     logger.info(
-      { event: "users.profile.updated", userId: user.id },
+      {
+        event: phoneChanged ? "users.phone.changed" : "users.profile.updated",
+        userId: user.id,
+        phoneChanged,
+      },
       "User profile updated successfully",
     );
     return toUserResponseDTO(updatedUser);

@@ -1,6 +1,6 @@
 import { config } from "dotenv";
 import { z } from "zod";
-import { APP_CONSTANTS, PAYMENT_CONSTANTS } from "../common/constants";
+import { APP_CONSTANTS, PAYMENT_CONSTANTS, VERIFICATION_POLICIES } from "../common/constants";
 
 config();
 
@@ -219,6 +219,71 @@ export const envSchema = z
     JWT_ACCESS_TTL_SECONDS: defaultedPositiveInteger(900),
     REFRESH_TOKEN_TTL_DAYS: defaultedPositiveInteger(30),
 
+    APP_NAME: optionalText.transform(
+      (value) => value ?? APP_CONSTANTS.DEFAULT_APP_NAME,
+    ),
+    DEFAULT_PHONE_COUNTRY_CODE: optionalText.transform(
+      (value) => value ?? APP_CONSTANTS.DEFAULT_PHONE_COUNTRY_CODE,
+    ),
+
+    // OTP & Verification Configuration
+    OTP_LENGTH: defaultedBoundedPositiveInteger(
+      APP_CONSTANTS.OTP_DEFAULT_LENGTH,
+      APP_CONSTANTS.OTP_MAX_LENGTH,
+    ),
+    OTP_EXPIRY_SECONDS: defaultedBoundedPositiveInteger(
+      APP_CONSTANTS.OTP_DEFAULT_EXPIRY_SECONDS,
+      3600,
+    ),
+    OTP_MAX_ATTEMPTS: defaultedBoundedPositiveInteger(
+      APP_CONSTANTS.OTP_DEFAULT_MAX_ATTEMPTS,
+      20,
+    ),
+    OTP_RESEND_COOLDOWN_SECONDS: defaultedBoundedPositiveInteger(
+      APP_CONSTANTS.OTP_DEFAULT_RESEND_COOLDOWN_SECONDS,
+      600,
+    ),
+    OTP_RATE_LIMIT_MAX_REQUESTS: defaultedBoundedPositiveInteger(
+      APP_CONSTANTS.OTP_DEFAULT_RATE_LIMIT_MAX_REQUESTS,
+      100,
+    ),
+    OTP_RATE_LIMIT_WINDOW_SECONDS: defaultedBoundedPositiveInteger(
+      APP_CONSTANTS.OTP_DEFAULT_RATE_LIMIT_WINDOW_SECONDS,
+      86400,
+    ),
+    OTP_IP_RATE_LIMIT_MAX_REQUESTS: defaultedBoundedPositiveInteger(
+      APP_CONSTANTS.OTP_DEFAULT_IP_RATE_LIMIT_MAX_REQUESTS,
+      500,
+    ),
+    OTP_HMAC_SECRET: optionalPassword,
+
+    // Configurable verification enforcement policy for sensitive actions
+    CHECKOUT_VERIFICATION_POLICY: z.preprocess(
+      blankToUndefined,
+      z.enum(VERIFICATION_POLICIES).default("NONE"),
+    ),
+    PAYMENT_VERIFICATION_POLICY: z.preprocess(
+      blankToUndefined,
+      z.enum(VERIFICATION_POLICIES).default("NONE"),
+    ),
+
+    // SMTP Email Provider Configuration
+    SMTP_HOST: optionalText,
+    SMTP_PORT: optionalPort,
+    SMTP_SECURE: optionalBoolean,
+    SMTP_USER: optionalText,
+    SMTP_PASS: optionalPassword,
+    SMTP_FROM: optionalText,
+
+    // SMS Provider Configuration (adapter-based; Twilio implemented)
+    SMS_PROVIDER: z.preprocess(
+      blankToUndefined,
+      z.enum(["twilio"]).default("twilio"),
+    ),
+    TWILIO_ACCOUNT_SID: optionalText,
+    TWILIO_AUTH_TOKEN: optionalPassword,
+    TWILIO_FROM_NUMBER: optionalText,
+
     TEST_DATABASE_URL: optionalMySqlUrl,
     BOOTSTRAP_ADMIN_EMAIL: optionalAdminEmail,
     BOOTSTRAP_ADMIN_PASSWORD: optionalAdminPassword,
@@ -279,6 +344,52 @@ export const envSchema = z
         path: ["PAYPAL_CLIENT_ID"],
         message:
           "PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, and PAYPAL_WEBHOOK_ID must be configured together",
+      });
+    }
+
+    const smtpAuthCount = [data.SMTP_USER, data.SMTP_PASS].filter(Boolean).length;
+    if (smtpAuthCount === 1) {
+      context.addIssue({
+        code: "custom",
+        path: [data.SMTP_USER ? "SMTP_PASS" : "SMTP_USER"],
+        message: "SMTP_USER and SMTP_PASS must be configured together",
+      });
+    }
+    if ((data.SMTP_HOST || data.SMTP_FROM) && !(data.SMTP_HOST && data.SMTP_FROM)) {
+      context.addIssue({
+        code: "custom",
+        path: [data.SMTP_HOST ? "SMTP_FROM" : "SMTP_HOST"],
+        message: "SMTP_HOST and SMTP_FROM must be configured together",
+      });
+    }
+
+    const twilioCount = [
+      data.TWILIO_ACCOUNT_SID,
+      data.TWILIO_AUTH_TOKEN,
+      data.TWILIO_FROM_NUMBER,
+    ].filter(Boolean).length;
+    if (twilioCount !== 0 && twilioCount !== 3) {
+      context.addIssue({
+        code: "custom",
+        path: ["TWILIO_ACCOUNT_SID"],
+        message:
+          "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER must be configured together",
+      });
+    }
+
+    if (data.OTP_LENGTH < APP_CONSTANTS.OTP_MIN_LENGTH) {
+      context.addIssue({
+        code: "custom",
+        path: ["OTP_LENGTH"],
+        message: `must be at least ${APP_CONSTANTS.OTP_MIN_LENGTH}`,
+      });
+    }
+
+    if (data.OTP_HMAC_SECRET && data.OTP_HMAC_SECRET.length < 32) {
+      context.addIssue({
+        code: "custom",
+        path: ["OTP_HMAC_SECRET"],
+        message: "must be at least 32 characters",
       });
     }
 

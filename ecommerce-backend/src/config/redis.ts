@@ -167,6 +167,18 @@ export async function redisSetEx(
   await getReadyClient().setEx(key, seconds, value);
 }
 
+export async function redisSetNxEx(
+  key: string,
+  seconds: number,
+  value: string,
+): Promise<boolean> {
+  const result = await getReadyClient().set(key, value, {
+    NX: true,
+    EX: seconds,
+  });
+  return result === "OK";
+}
+
 export async function redisIncr(key: string): Promise<number> {
   return getReadyClient().incr(key);
 }

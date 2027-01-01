@@ -10,7 +10,9 @@ export interface UserResponseDTO {
   email: string;
   phone: string | null;
   status: UserStatusDTO;
+  emailVerified: boolean;
   emailVerifiedAt: Date | null;
+  phoneVerified: boolean;
   phoneVerifiedAt: Date | null;
   avatarUrl: string | null;
   createdAt: Date;
@@ -24,7 +26,9 @@ export interface UserProfileDTO {
   email: string;
   phone: string | null;
   avatarUrl: string | null;
+  emailVerified: boolean;
   emailVerifiedAt: Date | null;
+  phoneVerified: boolean;
   phoneVerifiedAt: Date | null;
 }
 
@@ -93,7 +97,12 @@ interface CompleteUserSource extends UserResponseDTO {
   }[];
 }
 
-export function toUserResponseDTO(user: UserResponseDTO): UserResponseDTO {
+export function toUserResponseDTO(
+  user: Omit<UserResponseDTO, "emailVerified" | "phoneVerified"> & {
+    emailVerified?: boolean;
+    phoneVerified?: boolean;
+  },
+): UserResponseDTO {
   return {
     id: user.id,
     firstName: user.firstName,
@@ -101,7 +110,9 @@ export function toUserResponseDTO(user: UserResponseDTO): UserResponseDTO {
     email: user.email,
     phone: user.phone,
     status: user.status,
+    emailVerified: Boolean(user.emailVerified ?? user.emailVerifiedAt),
     emailVerifiedAt: user.emailVerifiedAt,
+    phoneVerified: Boolean(user.phoneVerified ?? user.phoneVerifiedAt),
     phoneVerifiedAt: user.phoneVerifiedAt,
     avatarUrl: user.avatarUrl,
     createdAt: user.createdAt,

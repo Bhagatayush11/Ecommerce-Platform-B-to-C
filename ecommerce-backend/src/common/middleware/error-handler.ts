@@ -51,6 +51,18 @@ export function createErrorHandler(
       );
 
     if (error instanceof AppError) {
+      if (error.statusCode === HTTP_STATUS.SERVICE_UNAVAILABLE) {
+        loggerInstance.warn(
+          { ...errorContext, err: error },
+          "Service unavailable",
+        );
+        res.status(HTTP_STATUS.SERVICE_UNAVAILABLE).json({
+          error: error.message,
+          ...(error.details === undefined ? {} : { details: error.details }),
+        });
+        return;
+      }
+
       if (error.statusCode >= 500) {
         logUnexpectedError();
         res

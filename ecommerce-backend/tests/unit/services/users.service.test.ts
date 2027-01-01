@@ -213,6 +213,8 @@ describe("UserService", () => {
         firstName: "Updated",
         phone: changedPhone,
         phoneHash: hashIdentifier(changedPhone),
+        phoneVerified: false,
+        phoneVerifiedAt: null,
       }),
     );
     expect(result.firstName).toBe("Updated");
@@ -220,7 +222,11 @@ describe("UserService", () => {
       CACHE_KEYS.users.profile(user.id),
     );
     expect(info).toHaveBeenCalledExactlyOnceWith(
-      { event: "users.profile.updated", userId: user.id },
+      {
+        event: "users.phone.changed",
+        userId: user.id,
+        phoneChanged: true,
+      },
       "User profile updated successfully",
     );
   });

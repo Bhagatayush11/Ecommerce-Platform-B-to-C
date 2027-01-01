@@ -23,3 +23,9 @@ export const notFoundError = (
 
 export const conflict = (message: string) =>
   new AppError(HTTP_STATUS.CONFLICT, message);
+
+export const tooManyRequests = (message: string, details?: unknown) =>
+  new AppError(HTTP_STATUS.TOO_MANY_REQUESTS, message, details);
+
+export const serviceUnavailable = (message: string, details?: unknown) =>
+  new AppError(HTTP_STATUS.SERVICE_UNAVAILABLE, message, details);

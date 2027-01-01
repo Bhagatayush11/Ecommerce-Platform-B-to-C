@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { PrismaClient } from "../../../generated/prisma";
+import { env } from "../../config/env";
 import { PERMISSIONS, ROLES } from "../../common/constants";
 import { createAuthenticateMiddleware } from "../../common/middleware/authenticate";
 import { authorize, authorizeRole } from "../../common/middleware/authorize";
+import { createRequireVerificationMiddleware } from "../../common/middleware/require-verification";
 import {
   validateBody,
   validateParams,
@@ -57,7 +59,15 @@ export function createOrdersRouter(prisma: PrismaClient) {
     authorizeRole(ROLES.USER),
   );
 
-  router.post("/", validateBody(createOrderSchema), controller.createOrder);
+  router.post(
+    "/",
+    createRequireVerificationMiddleware(
+      env.CHECKOUT_VERIFICATION_POLICY,
+      (userId) => users.getVerificationState(userId),
+    ),
+    validateBody(createOrderSchema),
+    controller.createOrder,
+  );
   router.get("/", validateQuery(listMyOrdersSchema), controller.listMyOrders);
   router.get("/:orderId", validateOrderParams, controller.getMyOrderById);
   router.get(

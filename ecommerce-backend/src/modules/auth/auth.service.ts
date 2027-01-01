@@ -20,6 +20,7 @@ import {
   hashPassword,
   verifyPassword,
 } from "../../common/utils/hash";
+import { normalizePhoneNumber } from "../../common/utils/phone";
 import { UserService } from "../users/users.service";
 import { UserResponseDTO } from "../users/users.dto";
 import { UserAuthIdentifier } from "../users/users.repository";
@@ -27,6 +28,7 @@ import { AuthRepository, NewRefreshToken } from "./auth.repository";
 import { AuthSessionDTO, toAuthSessionDTO } from "./auth.dto";
 import { AuthRequestMetadata } from "./auth.types";
 import { LoginInput, RegisterInput } from "./auth.validation";
+import type { VerificationService } from "./verification.service";
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
@@ -41,15 +43,20 @@ export class AuthService {
   constructor(
     private readonly users: UserService,
     private readonly authRepository: AuthRepository,
+    private readonly verification?: VerificationService,
   ) {}
 
   async register(
     input: RegisterInput,
     metadata: AuthRequestMetadata,
   ): Promise<AuthSessionDTO> {
+    const normalizedPhone = input.phone
+      ? normalizePhoneNumber(input.phone, env.DEFAULT_PHONE_COUNTRY_CODE)
+      : null;
+
     const [existingEmail, existingPhone] = await Promise.all([
       this.users.findByEmail(input.email),
-      input.phone ? this.users.findByPhone(input.phone) : null,
+      normalizedPhone ? this.users.findByPhone(normalizedPhone) : null,
     ]);
 
     if (existingEmail || existingPhone) {
@@ -64,10 +71,10 @@ export class AuthService {
       firstName: input.firstName,
       lastName: input.lastName ?? null,
       email: input.email,
-      phone: input.phone ?? null,
+      phone: normalizedPhone,
       passwordHash: await hashPassword(input.password),
       emailHash: hashIdentifier(input.email),
-      phoneHash: input.phone ? hashIdentifier(input.phone) : "",
+      phoneHash: normalizedPhone ? hashIdentifier(normalizedPhone) : "",
     };
 
     let user: UserResponseDTO;
@@ -87,6 +94,13 @@ export class AuthService {
       throw error;
     }
 
+    if (this.verification) {
+      await this.verification.sendRegistrationEmailOtpBestEffort(
+        user.id,
+        metadata,
+      );
+    }
+
     const session = await this.createSession(user, metadata);
     logger.info(
       { event: "auth.registration.succeeded", userId: user.id },
@@ -101,7 +115,12 @@ export class AuthService {
   ): Promise<AuthSessionDTO> {
     const identifier: UserAuthIdentifier = input.email
       ? { email: input.email }
-      : { phone: input.phone ?? "" };
+      : {
+          phone: normalizePhoneNumber(
+            input.phone ?? "",
+            env.DEFAULT_PHONE_COUNTRY_CODE,
+          ),
+        };
     const user = await this.users.findForAuth(identifier);
 
     if (

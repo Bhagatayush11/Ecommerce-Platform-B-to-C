@@ -5,7 +5,9 @@ export interface AuthUser {
   email: string;
   phone: string | null;
   status: string;
+  emailVerified?: boolean;
   emailVerifiedAt: string | null;
+  phoneVerified?: boolean;
   phoneVerifiedAt: string | null;
   avatarUrl: string | null;
   createdAt: string;
@@ -99,3 +101,29 @@ export interface RegisterRequest {
 export type LoginRequest =
   | { email: string; password: string }
   | { phone: string; password: string };
+
+export type VerificationChannel = "EMAIL" | "PHONE";
+
+export interface SendVerificationResponse {
+  channel: VerificationChannel;
+  maskedDestination: string;
+  expiresInSeconds: number;
+  resendCooldownSeconds: number;
+  message: string;
+}
+
+export interface VerifyOtpResponse {
+  channel: VerificationChannel;
+  verified: true;
+  verifiedAt: string;
+  message: string;
+  user: AuthUser;
+}
+
+export interface VerifyOtpRequest {
+  otp: string;
+}
+
+export interface SendPhoneVerificationRequest {
+  phone?: string;
+}

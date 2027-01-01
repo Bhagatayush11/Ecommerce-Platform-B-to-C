@@ -74,6 +74,30 @@ export const refreshTokenSchema = z
 
 export const logoutSchema = refreshTokenSchema;
 
+export const verifyOtpSchema = z
+  .object({
+    otp: z
+      .string()
+      .trim()
+      .regex(/^\d{4,10}$/, "Enter a valid numeric verification code."),
+  })
+  .strict();
+
+export const sendPhoneVerificationSchema = z
+  .object({
+    phone: z
+      .string()
+      .trim()
+      .min(VALIDATION_LIMITS.PHONE_MIN_LENGTH)
+      .max(VALIDATION_LIMITS.PHONE_MAX_LENGTH)
+      .optional(),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
+export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
+export type SendPhoneVerificationInput = z.infer<
+  typeof sendPhoneVerificationSchema
+>;
